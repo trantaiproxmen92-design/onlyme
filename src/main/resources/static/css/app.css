@@ -1666,3 +1666,54 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
     .grid-2, .grid-story { grid-template-columns: 1fr; }
     .main-area { padding: 16px; }
 }
+
+/* ==================== OMNIVOICE STUDIO TAB ==================== */
+.ov-subpanel {
+    display: none;
+}
+
+.ov-subpanel.active {
+    display: block;
+}
+
+.ov-preset-btn.active {
+    background: rgba(212, 175, 55, 0.22) !important;
+    border-color: #f5d061 !important;
+    color: #fff8dc !important;
+}
+
+.ov-accordion {
+    background: rgba(8, 16, 20, 0.78);
+    border: 1px solid rgba(212, 175, 55, 0.26);
+    border-radius: 12px;
+    padding: 10px 14px;
+}
+
+.ov-accordion summary {
+    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #f0c964;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.ov-accordion summary::after {
+    content: "▾";
+    font-size: 0.85rem;
+    color: #f0c964;
+    transition: transform 0.18s ease;
+}
+
+.ov-accordion[open] summary::after {
+    transform: rotate(180deg);
+}
+
+.ov-accordion-body {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(212, 175, 55, 0.2);
+}

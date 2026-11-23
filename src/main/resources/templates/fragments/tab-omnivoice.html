@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<section th:fragment="tabOmnivoice" id="tab-omnivoice" class="tab-panel">
+    <div class="page-header">
+        <div>
+            <h2 class="page-title">🎨 Thiết kế &amp; Nhân bản giọng nói · OmniVoice Studio</h2>
+            <p class="page-sub">Engine độc lập <b>k2-fsa/OmniVoice ONNX FP16 + HiggsAudioV2 24 kHz</b> (<code>models/omnivoice</code> · chạy song song với VieOffine · 100% Thuần Java 17) — Hỗ trợ 600+ ngôn ngữ &amp; 13 thẻ biểu cảm phi ngôn từ</p>
+        </div>
+        <div class="row" style="margin:0;">
+            <span id="ovEngineBadge" class="brand-badge" style="margin:0;">⏳ Engine: OmniVoice ONNX (k2-fsa/OmniVoice FP16 · 24 kHz)</span>
+        </div>
+    </div>
+
+    <!-- THANH CHỌN CHẾ ĐỘ & 13 SUPPORTED TAGS (ĐỒNG BỘ VỚI CÁC TRANG KHÁC) -->
+    <div class="card" style="padding:12px 16px; margin-bottom:14px;">
+        <div class="row" style="margin:0 0 10px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div class="sub-tabs" style="margin:0;">
+                <button type="button" class="sub-tab-btn active" data-ov-subtab="design" id="ovSubtabDesignBtn">
+                    🎨 1. Thiết kế giọng nói (Voice Design)
+                </button>
+                <button type="button" class="sub-tab-btn" data-ov-subtab="clone" id="ovSubtabCloneBtn">
+                    🎙️ 2. Nhân bản giọng nói (Voice Clone)
+                </button>
+            </div>
+            <span style="font-size:0.8rem; color:var(--muted);">💡 Bấm vào thẻ bên dưới để chèn trực tiếp vào vị trí con trỏ văn bản</span>
+        </div>
+
+        <!-- 13 Supported Non-Verbal Tags -->
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-top:8px; border-top:1px solid var(--border);">
+            <strong style="font-size:0.8rem; color:#f0c964; margin-right:4px;">Supported tags (13):</strong>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[laughter]" title="Tiếng cười (Ha ha, bật cười)" style="padding:3px 9px; font-size:0.78rem;">😄 <code>[laughter]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[sigh]" title="Tiếng thở dài" style="padding:3px 9px; font-size:0.78rem;">😮‍💨 <code>[sigh]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[confirmation-en]" title="Xác nhận / Đồng tình (Ừm)" style="padding:3px 9px; font-size:0.78rem;">👍 <code>[confirmation-en]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[question-en]" title="Nghi vấn (Hửm?)" style="padding:3px 9px; font-size:0.78rem;">❓ <code>[question-en]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[question-ah]" title="Hỏi lại (Hả?)" style="padding:3px 9px; font-size:0.78rem;">❓ <code>[question-ah]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[question-oh]" title="Ngạc nhiên hỏi (Ồ?)" style="padding:3px 9px; font-size:0.78rem;">❓ <code>[question-oh]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[question-ei]" title="Gọi / Hỏi (Ê?)" style="padding:3px 9px; font-size:0.78rem;">❓ <code>[question-ei]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[question-yi]" title="Tò mò hỏi (Hử?)" style="padding:3px 9px; font-size:0.78rem;">❓ <code>[question-yi]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[surprise-ah]" title="Ngạc nhiên (Á!)" style="padding:3px 9px; font-size:0.78rem;">😲 <code>[surprise-ah]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[surprise-oh]" title="Ngạc nhiên (Ồ!)" style="padding:3px 9px; font-size:0.78rem;">😲 <code>[surprise-oh]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[surprise-wa]" title="Trầm trồ (Oa!)" style="padding:3px 9px; font-size:0.78rem;">🤩 <code>[surprise-wa]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[surprise-yo]" title="Giật mình (Ối!)" style="padding:3px 9px; font-size:0.78rem;">⚡ <code>[surprise-yo]</code></button>
+            <button type="button" class="btn-secondary btn-sm ov-tag-chip" data-insert-tag="[dissatisfaction-hnn]" title="Không hài lòng (Hừm...)" style="padding:3px 9px; font-size:0.78rem;">😒 <code>[dissatisfaction-hnn]</code></button>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         CHẾ ĐỘ 1: THIẾT KẾ GIỌNG NÓI (VOICE DESIGN)
+         ========================================================================= -->
+    <div id="ovPanelDesign" class="ov-subpanel active">
+        <div class="grid-2" style="margin-bottom:14px;">
+            <!-- Cột trái: Nhập nội dung & Chọn phong cách giọng nói -->
+            <div class="card" style="margin-bottom:0;">
+                <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                    <h3 style="margin:0; font-size:1.02rem; color:#f0c964;">📝 1. Nhập nội dung cần đọc</h3>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn-secondary btn-sm" id="ovVdSampleViBtn">🇻🇳 Mẫu tiếng Việt</button>
+                        <button type="button" class="btn-secondary btn-sm" id="ovVdSampleEnBtn">🇬🇧 Mẫu tiếng Anh</button>
+                        <button type="button" class="btn-secondary btn-sm" id="ovVdSampleLaughBtn">😄 Mẫu Cười &amp; Ngạc nhiên</button>
+                        <button type="button" class="btn-secondary btn-sm" id="ovVdSampleTagsBtn">🎭 Mẫu Đủ Tags Cảm Xúc</button>
+                    </div>
+                </div>
+
+                <textarea id="ovVdText" rows="3"
+                          placeholder="Nhập nội dung bạn muốn chuyển thành giọng nói... (Hỗ trợ 13 thẻ biểu cảm: [laughter], [sigh], [confirmation-en], [question-ah], [surprise-wa], [dissatisfaction-hnn]...)">Xin chào! Đây là giọng nói được tạo tự động bởi OmniVoice. Chúc bạn có một ngày làm việc thật hiệu quả và vui vẻ!</textarea>
+
+                <label for="ovVdLang">Ngôn ngữ (Để 'Tự động nhận diện' để model tự xác định ngôn ngữ)</label>
+                <div class="row">
+                    <select id="ovVdLang">
+                        <option value="Auto">🌐 Tự động nhận diện (Auto)</option>
+                        <option value="Vietnamese" selected>🇻🇳 Tiếng Việt (Vietnamese)</option>
+                        <option value="English">🇬🇧 Tiếng Anh (English)</option>
+                        <option value="Chinese">🇨🇳 Tiếng Trung (Chinese)</option>
+                        <option value="Japanese">🇯🇵 Tiếng Nhật (Japanese)</option>
+                        <option value="Korean">🇰🇷 Tiếng Hàn (Korean)</option>
+                        <option value="French">🇫🇷 Tiếng Pháp (French)</option>
+                        <option value="German">🇩🇪 Tiếng Đức (German)</option>
+                        <option value="Spanish">🇪🇸 Tiếng Tây Ban Nha (Spanish)</option>
+                    </select>
+                </div>
+
+                <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;">
+
+                <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                    <h3 style="margin:0; font-size:1.02rem; color:#5eead4;">🎛️ 2. Chọn phong cách giọng nói</h3>
+                    <span style="font-size:0.78rem; color:var(--muted);">Giữ "Tự động" để AI tự chọn</span>
+                </div>
+
+                <!-- 4 Nút gợi ý phong cách nhanh -->
+                <div class="row" style="margin-bottom:12px; gap:8px;">
+                    <button type="button" class="btn-secondary btn-sm ov-preset-btn active" id="ovPresetAutoBtn">✨ Tự động</button>
+                    <button type="button" class="btn-secondary btn-sm ov-preset-btn" id="ovPresetFemaleYoungBtn">👩 Nữ trẻ, nhẹ nhàng</button>
+                    <button type="button" class="btn-secondary btn-sm ov-preset-btn" id="ovPresetMaleDeepBtn">👨 Nam trầm ấm</button>
+                    <button type="button" class="btn-secondary btn-sm ov-preset-btn" id="ovPresetWhisperBtn">🤫 Thì thầm (Whisper)</button>
+                </div>
+
+                <!-- 6 thuộc tính chia 3 hàng x 2 cột -->
+                <div class="grid-2" style="gap:10px; margin-bottom:10px;">
+                    <div>
+                        <label for="ovVdGender">Giới tính</label>
+                        <select id="ovVdGender">
+                            <option value="Auto">Tự động</option>
+                            <option value="Male">Nam (Male)</option>
+                            <option value="Female">Nữ (Female)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ovVdAge">Độ tuổi</label>
+                        <select id="ovVdAge">
+                            <option value="Auto">Tự động</option>
+                            <option value="Child">Trẻ em (Child)</option>
+                            <option value="Teenager">Thanh thiếu niên (Teenager)</option>
+                            <option value="Young Adult">Người trẻ (Young Adult)</option>
+                            <option value="Middle-aged">Trung niên (Middle-aged)</option>
+                            <option value="Elderly">Cao tuổi (Elderly)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="gap:10px; margin-bottom:10px;">
+                    <div>
+                        <label for="ovVdPitch">Cao độ giọng</label>
+                        <select id="ovVdPitch">
+                            <option value="Auto">Tự động</option>
+                            <option value="Very Low Pitch">Rất trầm (Very Low Pitch)</option>
+                            <option value="Low Pitch">Trầm (Low Pitch)</option>
+                            <option value="Moderate Pitch">Trung bình (Moderate Pitch)</option>
+                            <option value="High Pitch">Cao (High Pitch)</option>
+                            <option value="Very High Pitch">Rất cao (Very High Pitch)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ovVdStyle">Phong cách</label>
+                        <select id="ovVdStyle">
+                            <option value="Auto">Tự động</option>
+                            <option value="Whisper">Thì thầm (Whisper)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="gap:10px; margin-bottom:12px;">
+                    <div>
+                        <label for="ovVdEnAccent">Giọng tiếng Anh <small style="color:var(--muted); font-weight:400;">(khi đọc EN)</small></label>
+                        <select id="ovVdEnAccent">
+                            <option value="Auto">Tự động</option>
+                            <option value="American Accent">Giọng Mỹ (American)</option>
+                            <option value="British Accent">Giọng Anh (British)</option>
+                            <option value="Australian Accent">Giọng Úc (Australian)</option>
+                            <option value="Canadian Accent">Giọng Canada (Canadian)</option>
+                            <option value="Indian Accent">Giọng Ấn Độ (Indian)</option>
+                            <option value="Chinese Accent">Giọng Trung Quốc (Chinese)</option>
+                            <option value="Korean Accent">Giọng Hàn Quốc (Korean)</option>
+                            <option value="Japanese Accent">Giọng Nhật Bản (Japanese)</option>
+                            <option value="Portuguese Accent">Giọng Bồ Đào Nha (Portuguese)</option>
+                            <option value="Russian Accent">Giọng Nga (Russian)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ovVdZhDialect">Phương ngữ tiếng Trung <small style="color:var(--muted); font-weight:400;">(khi đọc ZH)</small></label>
+                        <select id="ovVdZhDialect">
+                            <option value="Auto">Tự động</option>
+                            <option value="四川话">Tứ Xuyên (四川话)</option>
+                            <option value="东北话">Đông Bắc (东北话)</option>
+                            <option value="河南话">Hà Nam (河南话)</option>
+                            <option value="陕西话">Thiểm Tây (陕西话)</option>
+                            <option value="贵州话">Quý Châu (贵州话)</option>
+                            <option value="云南话">Vân Nam (云南话)</option>
+                            <option value="桂林话">Quế Lâm (桂林话)</option>
+                            <option value="济南话">Tế Nam (济南话)</option>
+                            <option value="石家庄话">Thạch Gia Trang (石家庄话)</option>
+                            <option value="甘肃话">Cam Túc (甘肃话)</option>
+                            <option value="宁夏话">Ninh Hạ (宁夏话)</option>
+                            <option value="青岛话">Thanh Đảo (青岛话)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Cài đặt nâng cao -->
+                <details class="ov-accordion" style="margin-bottom:14px;">
+                    <summary>⚙️ Cài đặt nâng cao (Tốc độ, Steps, CFG, Khử nhiễu)</summary>
+                    <div class="ov-accordion-body">
+                        <div class="grid-2" style="gap:10px; margin-bottom:10px;">
+                            <div>
+                                <label for="ovVdSpeed">Tốc độ đọc (Speed): <strong id="ovVdSpeedVal" style="color:#5eead4;">1.00x</strong></label>
+                                <input type="range" id="ovVdSpeed" min="0.5" max="1.5" step="0.05" value="1.0">
+                            </div>
+                            <div>
+                                <label for="ovVdDuration">Thời lượng cố định (giây - tùy chọn)</label>
+                                <input type="number" id="ovVdDuration" min="0.5" max="120" step="0.5" placeholder="Để trống nếu dùng tốc độ đọc">
+                            </div>
+                        </div>
+                        <div class="grid-2" style="gap:10px; margin-bottom:10px;">
+                            <div>
+                                <label for="ovVdSteps">Bước suy luận (Steps): <strong id="ovVdStepsVal" style="color:#f0c964;">16</strong></label>
+                                <input type="range" id="ovVdSteps" min="4" max="64" step="1" value="16">
+                            </div>
+                            <div>
+                                <label for="ovVdCfg">Độ bám hướng dẫn (CFG): <strong id="ovVdCfgVal" style="color:#f0c964;">2.0</strong></label>
+                                <input type="range" id="ovVdCfg" min="0.0" max="4.0" step="0.1" value="2.0">
+                            </div>
+                        </div>
+                        <div class="row" style="margin-bottom:0; gap:16px; font-size:0.83rem;">
+                            <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <input type="checkbox" id="ovVdDenoise" checked style="width:auto;">
+                                <span>Khử nhiễu (Denoise)</span>
+                            </label>
+                            <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <input type="checkbox" id="ovVdPreprocess" checked style="width:auto;">
+                                <span>Tiền xử lý giọng mẫu</span>
+                            </label>
+                            <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <input type="checkbox" id="ovVdPostprocess" checked style="width:auto;">
+                                <span>Hậu xử lý đầu ra</span>
+                            </label>
+                        </div>
+                    </div>
+                </details>
+
+                <button type="button" id="ovVdGenerateBtn" class="btn-primary" style="width:100%; padding:12px 18px; font-size:0.96rem;">
+                    ✨ Tạo giọng nói (Java 17 ONNX Standalone)
+                </button>
+            </div>
+
+            <!-- Cột phải: Kết quả âm thanh & Lưu giọng -->
+            <div class="card" style="margin-bottom:0; display:flex; flex-direction:column;">
+                <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+                    <h3 style="margin:0; font-size:1.02rem; color:#5eead4;">🎧 Kết quả âm thanh (48 kHz WAV)</h3>
+                    <a id="ovVdDownloadBtn" class="btn-success btn-sm" href="#" download="omnivoice-design-48k.wav" style="display:none; text-decoration:none;">
+                        ⬇ Tải WAV
+                    </a>
+                </div>
+
+                <div style="padding:14px; border-radius:12px; background:rgba(8, 20, 24, 0.82); border:1px solid rgba(45, 212, 191, 0.35); margin-bottom:12px;">
+                    <label style="margin:0 0 8px; font-size:0.82rem; color:#5eead4;">🔊 Giọng nói đã tạo (100% Standalone Java 17):</label>
+                    <audio id="ovVdAudio" controls style="width:100%;"></audio>
+                </div>
+
+                <div id="ovVdStatus" class="status info" style="display:block; margin-bottom:12px;">
+                    Sẵn sàng — chọn phong cách bên trái và bấm "✨ Tạo giọng nói".
+                </div>
+
+                <!-- Lưu giọng thiết kế vào thư viện máy bạn -->
+                <div id="ovVdSaveVoiceBox" style="display:none; padding:12px 14px; border-radius:12px; background:rgba(16, 185, 129, 0.08); border:1px solid rgba(16, 185, 129, 0.35); margin-bottom:12px;">
+                    <label style="margin:0 0 6px; font-size:0.82rem; color:#34d399;">💾 Lưu giọng thiết kế này để dùng ở các tab Đọc truyện / Hội thoại / SRT:</label>
+                    <div class="row" style="margin:0;">
+                        <input type="text" id="ovVdSaveName" placeholder="Đặt tên giọng (vd: Nữ Thì Thầm, Nam Trầm...)" maxlength="40" style="flex:1;">
+                        <button type="button" id="ovVdSaveBtn" class="btn-primary btn-sm">💾 Lưu vào máy</button>
+                    </div>
+                </div>
+
+                <div style="margin-top:auto; padding:12px 14px; border-radius:12px; background:rgba(12, 22, 28, 0.85); border:1px solid var(--border); font-size:0.82rem; line-height:1.58; color:#cbd5e1;">
+                    <strong style="color:#f0c964;">💡 Danh sách 13 Supported tags &amp; Ví dụ sử dụng:</strong><br>
+                    • <b>Cười / Thở dài:</b> <code>[laughter]</code> (bật cười), <code>[sigh]</code> (thở dài)<br>
+                    • <b>Xác nhận / Không hài lòng:</b> <code>[confirmation-en]</code> (ừm đồng tình), <code>[dissatisfaction-hnn]</code> (hừm không hài lòng)<br>
+                    • <b>Nghi vấn / Hỏi:</b> <code>[question-en]</code> (hửm?), <code>[question-ah]</code> (hả?), <code>[question-oh]</code> (ồ?), <code>[question-ei]</code> (ê?), <code>[question-yi]</code> (hử?)<br>
+                    • <b>Ngạc nhiên / Trầm trồ:</b> <code>[surprise-ah]</code> (á!), <code>[surprise-oh]</code> (ồ!), <code>[surprise-wa]</code> (oa!), <code>[surprise-yo]</code> (ối!)<br>
+                    • <i>Ví dụ:</i> <code>[surprise-wa] Đẹp quá! [question-oh] Bạn tự làm thật sao? [laughter] Tuyệt vời lắm!</code>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         CHẾ ĐỘ 2: NHÂN BẢN GIỌNG NÓI (VOICE CLONE)
+         ========================================================================= -->
+    <div id="ovPanelClone" class="ov-subpanel">
+        <div class="grid-2" style="margin-bottom:14px;">
+            <!-- Cột trái: Văn bản & Giọng mẫu -->
+            <div class="card" style="margin-bottom:0;">
+                <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                    <h3 style="margin:0; font-size:1.02rem; color:#f0c964;">📝 1. Văn bản cần đọc</h3>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn-secondary btn-sm" id="ovVcSampleViBtn">🇻🇳 Mẫu tiếng Việt</button>
+                        <button type="button" class="btn-secondary btn-sm" id="ovVcSampleEnBtn">🇬🇧 Mẫu tiếng Anh</button>
+                        <button type="button" class="btn-secondary btn-sm" id="ovVcSampleTagsBtn">🎭 Mẫu Biểu cảm</button>
+                    </div>
+                </div>
+
+                <textarea id="ovVcText" rows="3"
+                          placeholder="Nhập nội dung bạn muốn giọng nhân bản đọc... (Có thể chèn 13 thẻ Supported tags như [laughter], [sigh], [surprise-wa]...)">Xin chào! Đây là giọng nói được nhân bản tự động bằng trí tuệ nhân tạo OmniVoice.</textarea>
+
+                <label for="ovVcLang">Ngôn ngữ cần đọc (tùy chọn)</label>
+                <div class="row">
+                    <select id="ovVcLang">
+                        <option value="Auto">🌐 Tự động nhận diện (Auto)</option>
+                        <option value="Vietnamese" selected>🇻🇳 Tiếng Việt (Vietnamese)</option>
+                        <option value="English">🇬🇧 Tiếng Anh (English)</option>
+                        <option value="Chinese">🇨🇳 Tiếng Trung (Chinese)</option>
+                        <option value="Japanese">🇯🇵 Tiếng Nhật (Japanese)</option>
+                        <option value="Korean">🇰🇷 Tiếng Hàn (Korean)</option>
+                        <option value="French">🇫🇷 Tiếng Pháp (French)</option>
+                        <option value="German">🇩🇪 Tiếng Đức (German)</option>
+                        <option value="Spanish">🇪🇸 Tiếng Tây Ban Nha (Spanish)</option>
+                    </select>
+                </div>
+
+                <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;">
+
+                <h3 style="margin:0 0 8px; font-size:1.02rem; color:#5eead4;">🎙️ 2. Giọng mẫu (Reference Audio 3–10 giây)</h3>
+
+                <div class="row" style="margin-bottom:6px;">
+                    <input type="file" id="ovVcRefFile" accept="audio/*,video/*" style="flex:1;">
+                    <button type="button" id="ovVcRecordBtn" class="btn-secondary btn-sm">🎙️ Ghi âm trực tiếp</button>
+                </div>
+                <div id="ovVcFileInfo" style="font-size:0.79rem; color:var(--muted); margin-bottom:8px;">Chưa chọn file giọng mẫu.</div>
+                <audio id="ovVcRefPreview" controls style="width:100%; margin-bottom:10px; display:none;"></audio>
+
+                <label for="ovVcRefText">Nội dung của đoạn giọng mẫu (Để trống sẽ tự nhận diện bằng AI SoundText)</label>
+                <div class="row">
+                    <input type="text" id="ovVcRefText" placeholder="Nhập những gì người trong file mẫu đã nói (hoặc để trống)...">
+                </div>
+
+                <label for="ovVcInstruct">Mô tả bổ sung (Instruct - tùy chọn, vd: <code>whisper, low pitch</code>)</label>
+                <div class="row">
+                    <input type="text" id="ovVcInstruct" placeholder="Ví dụ: whisper, low pitch...">
+                </div>
+
+                <!-- Cài đặt nâng cao (Clone) -->
+                <details class="ov-accordion" style="margin-bottom:14px;">
+                    <summary>⚙️ Cài đặt nâng cao (Tốc độ, Steps, CFG, Khử nhiễu)</summary>
+                    <div class="ov-accordion-body">
+                        <div class="grid-2" style="gap:10px; margin-bottom:10px;">
+                            <div>
+                                <label for="ovVcSpeed">Tốc độ đọc (Speed): <strong id="ovVcSpeedVal" style="color:#5eead4;">1.00x</strong></label>
+                                <input type="range" id="ovVcSpeed" min="0.5" max="1.5" step="0.05" value="1.0">
+                            </div>
+                            <div>
+                                <label for="ovVcDuration">Thời lượng cố định (giây - tùy chọn)</label>
+                                <input type="number" id="ovVcDuration" min="0.5" max="120" step="0.5" placeholder="Để trống nếu dùng tốc độ đọc">
+                            </div>
+                        </div>
+                        <div class="grid-2" style="gap:10px; margin-bottom:10px;">
+                            <div>
+                                <label for="ovVcSteps">Bước suy luận (Steps): <strong id="ovVcStepsVal" style="color:#f0c964;">16</strong></label>
+                                <input type="range" id="ovVcSteps" min="4" max="64" step="1" value="16">
+                            </div>
+                            <div>
+                                <label for="ovVcCfg">Độ bám hướng dẫn (CFG): <strong id="ovVcCfgVal" style="color:#f0c964;">2.0</strong></label>
+                                <input type="range" id="ovVcCfg" min="0.0" max="4.0" step="0.1" value="2.0">
+                            </div>
+                        </div>
+                        <div class="row" style="margin-bottom:0; gap:16px; font-size:0.83rem;">
+                            <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <input type="checkbox" id="ovVcDenoise" checked style="width:auto;">
+                                <span>Khử nhiễu (Denoise)</span>
+                            </label>
+                            <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <input type="checkbox" id="ovVcPreprocess" checked style="width:auto;">
+                                <span>Tiền xử lý giọng mẫu</span>
+                            </label>
+                            <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <input type="checkbox" id="ovVcPostprocess" checked style="width:auto;">
+                                <span>Hậu xử lý đầu ra</span>
+                            </label>
+                        </div>
+                    </div>
+                </details>
+
+                <button type="button" id="ovVcGenerateBtn" class="btn-primary" style="width:100%; padding:12px 18px; font-size:0.96rem;">
+                    ✨ Nhân bản &amp; Tạo giọng nói (Java 17 ONNX Standalone)
+                </button>
+            </div>
+
+            <!-- Cột phải: Kết quả âm thanh nhân bản -->
+            <div class="card" style="margin-bottom:0; display:flex; flex-direction:column;">
+                <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+                    <h3 style="margin:0; font-size:1.02rem; color:#5eead4;">🎧 Kết quả âm thanh nhân bản</h3>
+                    <a id="ovVcDownloadBtn" class="btn-success btn-sm" href="#" download="omnivoice-clone-48k.wav" style="display:none; text-decoration:none;">
+                        ⬇ Tải WAV
+                    </a>
+                </div>
+
+                <div style="padding:14px; border-radius:12px; background:rgba(8, 20, 24, 0.82); border:1px solid rgba(45, 212, 191, 0.35); margin-bottom:12px;">
+                    <label style="margin:0 0 8px; font-size:0.82rem; color:#5eead4;">🔊 Giọng nói đã nhân bản (100% Standalone Java 17):</label>
+                    <audio id="ovVcAudio" controls style="width:100%;"></audio>
+                </div>
+
+                <div id="ovVcStatus" class="status info" style="display:block; margin-bottom:12px;">
+                    Sẵn sàng — tải giọng mẫu bên trái và nhấn "✨ Nhân bản &amp; Tạo giọng nói".
+                </div>
+
+                <!-- Lưu giọng nhân bản vào máy -->
+                <div id="ovVcSaveVoiceBox" style="display:none; padding:12px 14px; border-radius:12px; background:rgba(16, 185, 129, 0.08); border:1px solid rgba(16, 185, 129, 0.35); margin-bottom:12px;">
+                    <label style="margin:0 0 6px; font-size:0.82rem; color:#34d399;">💾 Lưu giọng nhân bản này vào thư viện máy bạn:</label>
+                    <div class="row" style="margin:0;">
+                        <input type="text" id="ovVcSaveName" placeholder="Đặt tên giọng nhân bản..." maxlength="40" style="flex:1;">
+                        <button type="button" id="ovVcSaveBtn" class="btn-primary btn-sm">💾 Lưu vào máy</button>
+                    </div>
+                </div>
+
+                <div style="margin-top:auto; padding:12px 14px; border-radius:12px; background:rgba(12, 22, 28, 0.85); border:1px solid var(--border); font-size:0.83rem; line-height:1.6; color:#cbd5e1;">
+                    <strong style="color:#f0c964;">💡 Bí quyết nhân bản giọng chuẩn nhất:</strong><br>
+                    • Đoạn audio mẫu lý tưởng dài <b>3–10 giây</b>, chỉ có <b>1 người nói</b> và không có nhạc nền.<br>
+                    • Bạn có thể bỏ trống ô <i>Nội dung của đoạn giọng mẫu</i> — AI SoundText sẽ tự nhận diện giúp bạn.<br>
+                    • Tất cả 13 thẻ <code>Supported tags</code> ở thanh trên đều dùng được ngay với giọng nhân bản!
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

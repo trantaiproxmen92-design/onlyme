@@ -27,16 +27,33 @@ public final class VietnameseG2p {
             Map.entry('Y', "wˈaɪ"), Map.entry('Z', "zˈiː")
     );
 
-    private static final Map<String, String> EMOTION_TAGS = Map.of(
-            "chuckle", "<|emotion_1|>",
-            "cười", "<|emotion_1|>",
-            "cuoi", "<|emotion_1|>",
-            "sigh", "<|emotion_2|>",
-            "thở dài", "<|emotion_2|>",
-            "tho dai", "<|emotion_2|>",
-            "clear throat", "<|emotion_3|>",
-            "hắng giọng", "<|emotion_3|>",
-            "hang giong", "<|emotion_3|>"
+    private static final Map<String, String> EMOTION_TAGS = Map.ofEntries(
+            Map.entry("chuckle", "<|emotion_1|>"),
+            Map.entry("laughter", "<|emotion_1|>"),
+            Map.entry("laugh", "<|emotion_1|>"),
+            Map.entry("cười", "<|emotion_1|>"),
+            Map.entry("cuoi", "<|emotion_1|>"),
+            Map.entry("sigh", "<|emotion_2|>"),
+            Map.entry("thở dài", "<|emotion_2|>"),
+            Map.entry("tho dai", "<|emotion_2|>"),
+            Map.entry("clear throat", "<|emotion_3|>"),
+            Map.entry("hắng giọng", "<|emotion_3|>"),
+            Map.entry("hang giong", "<|emotion_3|>")
+    );
+
+    // 13 thẻ phi ngôn từ (Non-verbal Supported tags) chuẩn OmniVoice -> chuỗi âm vị / thán từ tự nhiên
+    private static final Map<String, String[]> OMNIVOICE_NONVERBAL_EXPANSIONS = Map.ofEntries(
+            Map.entry("confirmation-en", new String[]{"ừm", ","}),
+            Map.entry("question-en", new String[]{"hửm", "?"}),
+            Map.entry("question-ah", new String[]{"hả", "?"}),
+            Map.entry("question-oh", new String[]{"ồ", "?"}),
+            Map.entry("question-ei", new String[]{"ê", "?"}),
+            Map.entry("question-yi", new String[]{"hử", "?"}),
+            Map.entry("surprise-ah", new String[]{"á", "!"}),
+            Map.entry("surprise-oh", new String[]{"ồ", "!"}),
+            Map.entry("surprise-wa", new String[]{"oa", "!"}),
+            Map.entry("surprise-yo", new String[]{"ối", "!"}),
+            Map.entry("dissatisfaction-hnn", new String[]{"<|emotion_2|>", "hừm", "."})
     );
 
     // Ký tự nguyên âm có dấu -> {nguyên âm gốc, thanh điệu 0..5}
@@ -178,6 +195,20 @@ public final class VietnameseG2p {
                 String emo = EMOTION_TAGS.get(inner);
                 if (emo != null) {
                     out.add(emo);
+                } else if (OMNIVOICE_NONVERBAL_EXPANSIONS.containsKey(inner)) {
+                    String[] exp = OMNIVOICE_NONVERBAL_EXPANSIONS.get(inner);
+                    for (String part : exp) {
+                        if (part.startsWith("<|emotion_")) {
+                            out.add(part);
+                        } else if (part.length() == 1 && ".,!?;:".indexOf(part.charAt(0)) >= 0) {
+                            if (!out.isEmpty()) {
+                                int last = out.size() - 1;
+                                out.set(last, out.get(last) + part);
+                            }
+                        } else {
+                            out.add(lookupOrPhonemize(part, dict));
+                        }
+                    }
                 } else {
                     for (String sub : inner.split("\\s+")) {
                         if (!sub.isEmpty()) out.add(lookupOrPhonemize(sub, dict));

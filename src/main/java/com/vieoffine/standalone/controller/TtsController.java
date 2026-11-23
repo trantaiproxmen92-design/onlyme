@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vieoffine.standalone.engine.AudioProcessor;
 import com.vieoffine.standalone.engine.DenoiserOnnxEngine;
+import com.vieoffine.standalone.engine.OmniVoiceDesignEngine;
 import com.vieoffine.standalone.engine.OpusMtOnnxEngine;
 import com.vieoffine.standalone.engine.PiperOnnxEngine;
 import com.vieoffine.standalone.engine.SoundEffectSynthesizer;
@@ -64,6 +65,7 @@ public class TtsController {
     private final DenoiserOnnxEngine denoiserEngine;
     private final SoundTextAsrEngine soundTextEngine;
     private final OpusMtOnnxEngine opusMtEngine;
+    private final OmniVoiceDesignEngine omniVoiceEngine;
     private final ObjectMapper objectMapper;
     private final HttpClient sampleHttpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -77,6 +79,7 @@ public class TtsController {
             DenoiserOnnxEngine denoiserEngine,
             SoundTextAsrEngine soundTextEngine,
             OpusMtOnnxEngine opusMtEngine,
+            OmniVoiceDesignEngine omniVoiceEngine,
             ObjectMapper objectMapper
     ) {
         this.voicesRepository = voicesRepository;
@@ -85,6 +88,7 @@ public class TtsController {
         this.denoiserEngine = denoiserEngine;
         this.soundTextEngine = soundTextEngine;
         this.opusMtEngine = opusMtEngine;
+        this.omniVoiceEngine = omniVoiceEngine;
         this.objectMapper = objectMapper;
     }
 
@@ -648,5 +652,131 @@ public class TtsController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "Lỗi tổng hợp giọng nói: " + e.getMessage()));
         }
+    }
+
+    public record OmniVoiceDesignRequest(
+            String text,
+            String language,
+            String gender,
+            String age,
+            String pitch,
+            String style,
+            String enAccent,
+            String zhDialect,
+            String instruct,
+            Double speed,
+            Double durationSec,
+            Integer numStep,
+            Double guidanceScale,
+            Boolean denoise,
+            Boolean preprocessPrompt,
+            Boolean postprocessOutput
+    ) {}
+
+    @GetMapping("/omnivoice/status")
+    public Map<String, Object> omniVoiceStatus() {
+        return omniVoiceEngine.getStatus();
+    }
+
+    @PostMapping("/omnivoice/design")
+    public ResponseEntity<?> omniVoiceDesign(@RequestBody OmniVoiceDesignRequest req) {
+        if (req == null || req.text() == null || req.text().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "⚠️ Vui lòng nhập văn bản cần đọc trước khi tạo giọng nói."));
+        }
+        try {
+            OmniVoiceDesignEngine.VoiceDesignParams params = new OmniVoiceDesignEngine.VoiceDesignParams(
+                    req.text(),
+                    req.language() != null ? req.language() : "Auto",
+                    req.gender() != null ? req.gender() : "Auto",
+                    req.age() != null ? req.age() : "Auto",
+                    req.pitch() != null ? req.pitch() : "Auto",
+                    req.style() != null ? req.style() : "Auto",
+                    req.enAccent() != null ? req.enAccent() : "Auto",
+                    req.zhDialect() != null ? req.zhDialect() : "Auto",
+                    req.instruct() != null ? req.instruct() : "",
+                    req.speed() != null ? req.speed() : 1.0,
+                    (req.durationSec() != null && req.durationSec() > 0) ? req.durationSec() : null,
+                    req.numStep() != null ? req.numStep() : 32,
+                    req.guidanceScale() != null ? req.guidanceScale() : 2.0,
+                    req.denoise() == null || req.denoise(),
+                    req.preprocessPrompt() == null || req.preprocessPrompt(),
+                    req.postprocessOutput() == null || req.postprocessOutput()
+            );
+            OmniVoiceDesignEngine.OmniVoiceSynthesisResult res = omniVoiceEngine.synthesizeDesign(params);
+            return ResponseEntity.ok(buildOmniVoiceResponseMap(res));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "❌ Lỗi thiết kế giọng nói OmniVoice: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping(value = "/omnivoice/clone", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> omniVoiceClone(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("text") String text,
+            @RequestParam(value = "refText", required = false, defaultValue = "") String refText,
+            @RequestParam(value = "language", required = false, defaultValue = "Auto") String language,
+            @RequestParam(value = "instruct", required = false, defaultValue = "") String instruct,
+            @RequestParam(value = "speed", required = false, defaultValue = "1.0") double speed,
+            @RequestParam(value = "durationSec", required = false) Double durationSec,
+            @RequestParam(value = "numStep", required = false, defaultValue = "32") int numStep,
+            @RequestParam(value = "guidanceScale", required = false, defaultValue = "2.0") double guidanceScale,
+            @RequestParam(value = "denoise", required = false, defaultValue = "true") boolean denoise,
+            @RequestParam(value = "preprocessPrompt", required = false, defaultValue = "true") boolean preprocessPrompt,
+            @RequestParam(value = "postprocessOutput", required = false, defaultValue = "true") boolean postprocessOutput
+    ) {
+        if (text == null || text.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "⚠️ Vui lòng nhập văn bản cần đọc."));
+        }
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "⚠️ Vui lòng tải lên hoặc ghi âm một đoạn giọng mẫu (3–10 giây)."));
+        }
+        try {
+            OmniVoiceDesignEngine.VoiceDesignParams params = new OmniVoiceDesignEngine.VoiceDesignParams(
+                    text,
+                    language,
+                    "Auto", "Auto", "Auto", "Auto", "Auto", "Auto",
+                    instruct,
+                    speed,
+                    (durationSec != null && durationSec > 0) ? durationSec : null,
+                    numStep,
+                    guidanceScale,
+                    denoise,
+                    preprocessPrompt,
+                    postprocessOutput
+            );
+            OmniVoiceDesignEngine.OmniVoiceSynthesisResult res = omniVoiceEngine.synthesizeClone(
+                    file.getBytes(), refText, params
+            );
+            return ResponseEntity.ok(buildOmniVoiceResponseMap(res));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "❌ Lỗi nhân bản giọng nói OmniVoice: " + e.getMessage()));
+        }
+    }
+
+    private Map<String, Object> buildOmniVoiceResponseMap(OmniVoiceDesignEngine.OmniVoiceSynthesisResult res) {
+        List<Double> embList = new ArrayList<>();
+        if (res.speakerEmb() != null) {
+            for (float x : res.speakerEmb()) {
+                embList.add(Math.round(x * 1_000_000.0) / 1_000_000.0);
+            }
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("audioBase64", java.util.Base64.getEncoder().encodeToString(res.wavBytes()));
+        out.put("sampleRate", res.sampleRate());
+        out.put("durationSec", res.durationSec());
+        out.put("elapsedMs", res.elapsedMs());
+        out.put("instructPrompt", res.instructPrompt());
+        out.put("baseVoiceSummary", res.baseVoiceSummary());
+        out.put("autoRefText", res.autoRefText() != null ? res.autoRefText() : "");
+        out.put("detectedLanguage", res.detectedLanguage());
+        out.put("speaker_emb", embList);
+        out.put("codes", res.refCodes() != null ? res.refCodes() : new long[0][0]);
+        return out;
     }
 }

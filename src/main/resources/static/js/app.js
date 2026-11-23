@@ -3251,28 +3251,79 @@ Bà nội: Ờ thì... bà nếm thử một miếng. [cười]`;
 
         const temp = parseFloat(tempRange.value);
         const readerStyle = readerStyleSelect ? readerStyleSelect.value : 'doc_truyen';
-        // Prefetch cuốn chiếu: tạo trước tối đa 2 đoạn phía trước trong lúc đang phát
-        const ensureAudio = async (idx) => {
-            if (readerBuffers.has(idx)) return readerBuffers.get(idx);
-            const { arrayBuffer, fromCache } = await fetchTtsWithCache(readerParas[idx], voice, temp, readerAbort.signal, readerStyle);
-            const url = URL.createObjectURL(new Blob([arrayBuffer], { type: 'audio/wav' }));
-            readerBuffers.set(idx, url);
-            const pEl = document.getElementById(`rpara-${idx}`);
-            if (pEl && fromCache) pEl.classList.add('cached');
-            return url;
+        const signal = readerAbort.signal;
+        const inFlight = new Map(); // idx -> Promise<string> (tránh gọi trùng đoạn đang tải)
+        let prefetchedCount = 0;
+
+        const ensureAudio = (idx) => {
+            if (readerBuffers.has(idx)) return Promise.resolve(readerBuffers.get(idx));
+            if (inFlight.has(idx)) return inFlight.get(idx);
+
+            const task = (async () => {
+                try {
+                    const { arrayBuffer } = await fetchTtsWithCache(readerParas[idx], voice, temp, signal, readerStyle);
+                    if (signal.aborted || !readerRunning) throw new DOMException('Aborted', 'AbortError');
+                    const url = URL.createObjectURL(new Blob([arrayBuffer], { type: 'audio/wav' }));
+                    readerBuffers.set(idx, url);
+                    const pEl = document.getElementById(`rpara-${idx}`);
+                    if (pEl) pEl.classList.add('cached');
+                    return url;
+                } finally {
+                    inFlight.delete(idx);
+                }
+            })();
+
+            inFlight.set(idx, task);
+            return task;
         };
 
+        // Luồng nạp cuốn chiếu liên tục: tải xong 1 dòng -> lập tức tải tiếp dòng sau đến hết chương
+        const runContinuousPrefetch = async (fromIdx) => {
+            for (let j = fromIdx; j < readerParas.length; j++) {
+                if (!readerRunning || signal.aborted) return;
+                if (readerBuffers.has(j)) {
+                    prefetchedCount = Math.max(prefetchedCount, j + 1);
+                    continue;
+                }
+                try {
+                    await ensureAudio(j);
+                    prefetchedCount = Math.max(prefetchedCount, j + 1);
+                    if (readerRunning && !signal.aborted && readerPlayingIdx >= 0) {
+                        const readyAhead = Math.max(0, prefetchedCount - (readerPlayingIdx + 1));
+                        setElStatus(
+                            readerStatus,
+                            `Đang đọc đoạn ${readerPlayingIdx + 1}/${readerParas.length}`
+                                + (readyAhead > 0 ? ` · Đã nạp sẵn trước ${readyAhead} đoạn` : ''),
+                            'info'
+                        );
+                    }
+                } catch (e) {
+                    if (e.name === 'AbortError' || !readerRunning || signal.aborted) return;
+                }
+            }
+        };
+
+        let prefetchStarted = false;
+
         for (let i = startIdx; i < readerParas.length; i++) {
-            if (!readerRunning || readerAbort.signal.aborted) return;
+            if (!readerRunning || signal.aborted) return;
             highlightReaderPara(i);
-            setElStatus(readerStatus, `Đang đọc đoạn ${i + 1}/${readerParas.length}...`, 'info');
+            const readyAheadBefore = Math.max(0, prefetchedCount - (i + 1));
+            setElStatus(
+                readerStatus,
+                `Đang đọc đoạn ${i + 1}/${readerParas.length}`
+                    + (readyAheadBefore > 0 ? ` · Đã nạp sẵn trước ${readyAheadBefore} đoạn` : '...'),
+                'info'
+            );
             try {
                 const url = await ensureAudio(i);
-                if (!readerRunning) return;
+                if (!readerRunning || signal.aborted) return;
 
-                // Prefetch đoạn tiếp theo chạy ngầm
-                if (i + 1 < readerParas.length && !readerBuffers.has(i + 1)) {
-                    ensureAudio(i + 1).catch(() => {});
+                // Ngay khi dòng đầu tiên load xong -> kích hoạt luồng tải nối tiếp toàn bộ các dòng sau
+                if (!prefetchStarted) {
+                    prefetchStarted = true;
+                    prefetchedCount = Math.max(prefetchedCount, i + 1);
+                    runContinuousPrefetch(i + 1);
                 }
 
                 await playAudioPromise(readerAudio, url, parseFloat(readerSpeed.value));
@@ -5429,6 +5480,495 @@ document.getElementById('flFont').addEventListener('input', function(e){
         });
 
         renderSegments();
+    })();
+
+    // ==================== TAB 9: OMNIVOICE STUDIO (VOICE DESIGN & VOICE CLONE) ====================
+    (() => {
+        const subtabBtns = document.querySelectorAll('[data-ov-subtab]');
+        const panelDesign = document.getElementById('ovPanelDesign');
+        const panelClone = document.getElementById('ovPanelClone');
+        const engineBadge = document.getElementById('ovEngineBadge');
+        if (!panelDesign || !panelClone) return;
+
+        let activeOvSubtab = 'design';
+
+        // Chuyển đổi sub-tab Thiết kế giọng nói / Nhân bản giọng nói
+        subtabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeOvSubtab = btn.dataset.ovSubtab;
+                subtabBtns.forEach(b => b.classList.toggle('active', b === btn));
+                panelDesign.classList.toggle('active', activeOvSubtab === 'design');
+                panelClone.classList.toggle('active', activeOvSubtab === 'clone');
+            });
+        });
+
+        async function refreshOmniVoiceStatus() {
+            if (!engineBadge) return;
+            try {
+                const res = await fetch(`${API_BASE}/api/omnivoice/status`);
+                if (!res.ok) return;
+                const st = await res.json();
+                if (st.ready) {
+                    engineBadge.textContent = `🟢 Engine: OmniVoice ONNX FP16 (k2-fsa/OmniVoice · ${st.languageCount || 647} ngôn ngữ · 24 kHz)`;
+                } else if (st.error) {
+                    engineBadge.textContent = `❌ OmniVoice ONNX lỗi: ${st.error}`;
+                } else {
+                    engineBadge.textContent = `⏳ Đang nạp OmniVoice ONNX FP16 (models/omnivoice)...`;
+                    setTimeout(refreshOmniVoiceStatus, 2500);
+                }
+            } catch (_) {}
+        }
+        refreshOmniVoiceStatus();
+
+        function b64ToWavUrl(b64) {
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const blob = new Blob([bytes], { type: 'audio/wav' });
+            return URL.createObjectURL(blob);
+        }
+
+        // ---------- 1. SUB-TAB THIẾT KẾ GIỌNG NÓI (VOICE DESIGN) ----------
+        const vdText = document.getElementById('ovVdText');
+        const vdLang = document.getElementById('ovVdLang');
+        const vdGender = document.getElementById('ovVdGender');
+        const vdAge = document.getElementById('ovVdAge');
+        const vdPitch = document.getElementById('ovVdPitch');
+        const vdStyle = document.getElementById('ovVdStyle');
+        const vdEnAccent = document.getElementById('ovVdEnAccent');
+        const vdZhDialect = document.getElementById('ovVdZhDialect');
+        const vdSpeed = document.getElementById('ovVdSpeed');
+        const vdSpeedVal = document.getElementById('ovVdSpeedVal');
+        const vdDuration = document.getElementById('ovVdDuration');
+        const vdSteps = document.getElementById('ovVdSteps');
+        const vdStepsVal = document.getElementById('ovVdStepsVal');
+        const vdCfg = document.getElementById('ovVdCfg');
+        const vdCfgVal = document.getElementById('ovVdCfgVal');
+        const vdDenoise = document.getElementById('ovVdDenoise');
+        const vdPreprocess = document.getElementById('ovVdPreprocess');
+        const vdPostprocess = document.getElementById('ovVdPostprocess');
+        const vdGenerateBtn = document.getElementById('ovVdGenerateBtn');
+        const vdAudio = document.getElementById('ovVdAudio');
+        const vdDownloadBtn = document.getElementById('ovVdDownloadBtn');
+        const vdStatus = document.getElementById('ovVdStatus');
+        const vdSaveVoiceBox = document.getElementById('ovVdSaveVoiceBox');
+        const vdSaveName = document.getElementById('ovVdSaveName');
+        const vdSaveBtn = document.getElementById('ovVdSaveBtn');
+
+        // ---------- 2. SUB-TAB NHÂN BẢN GIỌNG NÓI (VOICE CLONE) ----------
+        const vcText = document.getElementById('ovVcText');
+        const vcRefFile = document.getElementById('ovVcRefFile');
+        const vcRecordBtn = document.getElementById('ovVcRecordBtn');
+        const vcFileInfo = document.getElementById('ovVcFileInfo');
+        const vcRefPreview = document.getElementById('ovVcRefPreview');
+        const vcRefText = document.getElementById('ovVcRefText');
+        const vcLang = document.getElementById('ovVcLang');
+        const vcInstruct = document.getElementById('ovVcInstruct');
+        const vcSpeed = document.getElementById('ovVcSpeed');
+        const vcSpeedVal = document.getElementById('ovVcSpeedVal');
+        const vcDuration = document.getElementById('ovVcDuration');
+        const vcSteps = document.getElementById('ovVcSteps');
+        const vcStepsVal = document.getElementById('ovVcStepsVal');
+        const vcCfg = document.getElementById('ovVcCfg');
+        const vcCfgVal = document.getElementById('ovVcCfgVal');
+        const vcDenoise = document.getElementById('ovVcDenoise');
+        const vcPreprocess = document.getElementById('ovVcPreprocess');
+        const vcPostprocess = document.getElementById('ovVcPostprocess');
+        const vcGenerateBtn = document.getElementById('ovVcGenerateBtn');
+        const vcAudio = document.getElementById('ovVcAudio');
+        const vcDownloadBtn = document.getElementById('ovVcDownloadBtn');
+        const vcStatus = document.getElementById('ovVcStatus');
+        const vcSaveVoiceBox = document.getElementById('ovVcSaveVoiceBox');
+        const vcSaveName = document.getElementById('ovVcSaveName');
+        const vcSaveBtn = document.getElementById('ovVcSaveBtn');
+
+        let lastDesignedVoicePayload = null;
+        let vdAudioObjUrl = null;
+
+        if (vdSpeed) vdSpeed.addEventListener('input', () => { vdSpeedVal.textContent = `${Number(vdSpeed.value).toFixed(2)}x`; });
+        if (vdSteps) vdSteps.addEventListener('input', () => { vdStepsVal.textContent = vdSteps.value; });
+        if (vdCfg) vdCfg.addEventListener('input', () => { vdCfgVal.textContent = Number(vdCfg.value).toFixed(1); });
+
+        // Các nút câu mẫu (Voice Design)
+        document.getElementById('ovVdSampleViBtn')?.addEventListener('click', () => {
+            vdText.value = 'Xin chào! Đây là giọng nói được tạo tự động bởi OmniVoice. Chúc bạn có một ngày làm việc thật hiệu quả và vui vẻ!';
+            vdLang.value = 'Vietnamese';
+            setElStatus(vdStatus, '🇻🇳 Đã nạp câu mẫu Tiếng Việt.', 'info');
+        });
+        document.getElementById('ovVdSampleEnBtn')?.addEventListener('click', () => {
+            vdText.value = 'Hello! Welcome to OmniVoice Studio. You can design custom voices or clone any voice in over six hundred languages.';
+            vdLang.value = 'English';
+            setElStatus(vdStatus, '🇬🇧 Đã nạp câu mẫu Tiếng Anh.', 'info');
+        });
+        document.getElementById('ovVdSampleLaughBtn')?.addEventListener('click', () => {
+            vdText.value = '[surprise-wa] Thật không thể tin được! [laughter] Giọng nói này nghe tự nhiên quá chừng luôn! [confirmation-en] Đúng là cái mình đang tìm rồi!';
+            vdLang.value = 'Vietnamese';
+            setElStatus(vdStatus, '😄 Đã nạp câu mẫu Cười & Ngạc nhiên ([surprise-wa], [laughter], [confirmation-en]).', 'info');
+        });
+        document.getElementById('ovVdSampleTagsBtn')?.addEventListener('click', () => {
+            vdText.value = '[question-ei] Này bạn ơi, [question-ah] hôm nay có tin gì mới thế? [surprise-oh] Thật vậy sao! [surprise-yo] Bất ngờ quá đi mất! [dissatisfaction-hnn] Tiếc là mình biết hơi muộn, [sigh] nhưng thôi [confirmation-en] vậy cũng vui lắm rồi [laughter]!';
+            vdLang.value = 'Vietnamese';
+            setElStatus(vdStatus, '🎭 Đã nạp câu mẫu kết hợp đầy đủ các thẻ biểu cảm Supported tags.', 'info');
+        });
+
+        // Chèn nhanh thẻ cảm xúc [laughter], [sigh], [surprise-oh] vào đúng ô văn bản của tab con đang mở
+        document.querySelectorAll('.ov-tag-chip[data-insert-tag]').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const tag = chip.dataset.insertTag;
+                const targetTa = (activeOvSubtab === 'clone' && vcText) ? vcText : vdText;
+                if (!targetTa) return;
+                const start = targetTa.selectionStart ?? targetTa.value.length;
+                const end = targetTa.selectionEnd ?? targetTa.value.length;
+                const before = targetTa.value.slice(0, start);
+                const after = targetTa.value.slice(end);
+                const prefix = (before.length > 0 && !before.endsWith(' ')) ? ' ' : '';
+                const suffix = (after.length > 0 && !after.startsWith(' ')) ? ' ' : '';
+                targetTa.value = before + prefix + tag + suffix + after;
+                targetTa.focus();
+            });
+        });
+
+        // Các nút Preset phong cách giọng nói
+        function applyVdPreset(g, a, p, s, en, zh, activeBtnId, label) {
+            vdGender.value = g;
+            vdAge.value = a;
+            vdPitch.value = p;
+            vdStyle.value = s;
+            vdEnAccent.value = en;
+            vdZhDialect.value = zh;
+            ['ovPresetAutoBtn', 'ovPresetFemaleYoungBtn', 'ovPresetMaleDeepBtn', 'ovPresetWhisperBtn'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('active', id === activeBtnId);
+            });
+            setElStatus(vdStatus, `🎛️ Đã chọn phong cách: ${label}`, 'info');
+        }
+
+        document.getElementById('ovPresetAutoBtn')?.addEventListener('click', () => {
+            applyVdPreset('Auto', 'Auto', 'Auto', 'Auto', 'Auto', 'Auto', 'ovPresetAutoBtn', '✨ Tự động (Auto)');
+        });
+        document.getElementById('ovPresetFemaleYoungBtn')?.addEventListener('click', () => {
+            applyVdPreset('Female', 'Young Adult', 'Moderate Pitch', 'Auto', 'Auto', 'Auto', 'ovPresetFemaleYoungBtn', '👩 Nữ trẻ, nhẹ nhàng');
+        });
+        document.getElementById('ovPresetMaleDeepBtn')?.addEventListener('click', () => {
+            applyVdPreset('Male', 'Young Adult', 'Low Pitch', 'Auto', 'Auto', 'Auto', 'ovPresetMaleDeepBtn', '👨 Nam trầm ấm');
+        });
+        document.getElementById('ovPresetWhisperBtn')?.addEventListener('click', () => {
+            applyVdPreset('Female', 'Young Adult', 'Low Pitch', 'Whisper', 'Auto', 'Auto', 'ovPresetWhisperBtn', '🤫 Thì thầm (Whisper)');
+        });
+
+        vdGenerateBtn?.addEventListener('click', async () => {
+            const text = (vdText.value || '').trim();
+            if (!text) {
+                setElStatus(vdStatus, '⚠️ Vui lòng nhập văn bản cần đọc trước khi tạo giọng nói.', 'error');
+                return;
+            }
+            vdGenerateBtn.disabled = true;
+            vdGenerateBtn.textContent = '⏳ Đang thiết kế & tổng hợp giọng nói (Java 17 ONNX)...';
+            setElStatus(vdStatus, '⏳ Đang tổng hợp giọng nói 48 kHz bằng Java 17 ONNX Runtime (models/omnivoice)...', 'info');
+            try {
+                const durVal = vdDuration.value ? Number(vdDuration.value) : null;
+                const payload = {
+                    text,
+                    language: vdLang.value,
+                    gender: vdGender.value,
+                    age: vdAge.value,
+                    pitch: vdPitch.value,
+                    style: vdStyle.value,
+                    enAccent: vdEnAccent.value,
+                    zhDialect: vdZhDialect.value,
+                    speed: Number(vdSpeed.value) || 1.0,
+                    durationSec: (durVal && durVal > 0) ? durVal : null,
+                    numStep: Number(vdSteps.value) || 32,
+                    guidanceScale: Number(vdCfg.value) || 2.0,
+                    denoise: vdDenoise.checked,
+                    preprocessPrompt: vdPreprocess.checked,
+                    postprocessOutput: vdPostprocess.checked
+                };
+
+                const res = await fetch(`${API_BASE}/api/omnivoice/design`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+                if (vdAudioObjUrl) URL.revokeObjectURL(vdAudioObjUrl);
+                vdAudioObjUrl = b64ToWavUrl(data.audioBase64);
+                vdAudio.src = vdAudioObjUrl;
+                vdAudio.play().catch(() => {});
+
+                vdDownloadBtn.href = vdAudioObjUrl;
+                vdDownloadBtn.style.display = 'inline-flex';
+
+                if (data.speaker_emb && data.speaker_emb.length > 0) {
+                    lastDesignedVoicePayload = {
+                        gender: vdGender.value === 'Female' ? 'female' : (vdGender.value === 'Male' ? 'male' : ''),
+                        description: `OmniVoice: ${data.instructPrompt}`,
+                        speaker_emb: data.speaker_emb,
+                        codes: data.codes
+                    };
+                    vdSaveVoiceBox.style.display = 'block';
+                }
+
+                refreshOmniVoiceStatus();
+                const sec = ((data.elapsedMs || 0) / 1000).toFixed(2);
+                setElStatus(vdStatus, `✅ Hoàn thành! Độ dài audio: ${data.durationSec}s (xử lý trong ${sec}s) · Phong cách: ${data.instructPrompt} · ${data.baseVoiceSummary}`, 'ok');
+            } catch (err) {
+                setElStatus(vdStatus, '❌ Lỗi khi tạo giọng nói: ' + err.message, 'error');
+            } finally {
+                vdGenerateBtn.disabled = false;
+                vdGenerateBtn.textContent = '✨ Tạo giọng nói (Java 17 ONNX Standalone)';
+            }
+        });
+
+        vdSaveBtn?.addEventListener('click', async () => {
+            if (!lastDesignedVoicePayload || !lastDesignedVoicePayload.speaker_emb) {
+                setElStatus(vdStatus, '⚠️ Hãy bấm Tạo giọng nói trước khi lưu.', 'error');
+                return;
+            }
+            const name = (vdSaveName.value || '').trim();
+            if (!name) {
+                setElStatus(vdStatus, '⚠️ Vui lòng đặt tên cho giọng thiết kế trước khi lưu.', 'error');
+                vdSaveName.focus();
+                return;
+            }
+            try {
+                await LocalDB.putVoice({
+                    id: name,
+                    name,
+                    description: lastDesignedVoicePayload.description,
+                    gender: lastDesignedVoicePayload.gender,
+                    isSaved: true,
+                    isLocal: true,
+                    engine: 'vieoffine',
+                    speaker_emb: lastDesignedVoicePayload.speaker_emb,
+                    codes: lastDesignedVoicePayload.codes
+                });
+                await loadVoices(name);
+                setElStatus(vdStatus, `✅ Đã lưu giọng thiết kế "${name}" vào thư viện máy bạn! Bạn có thể chọn giọng này ở mọi tab.`, 'ok');
+                vdSaveName.value = '';
+            } catch (err) {
+                setElStatus(vdStatus, '❌ Không lưu được giọng: ' + err.message, 'error');
+            }
+        });
+
+        // ---------- SỰ KIỆN SUB-TAB NHÂN BẢN GIỌNG NÓI (VOICE CLONE) ----------
+        let vcSelectedWavBlob = null;
+        let vcPreviewUrl = null;
+        let vcAudioObjUrl = null;
+        let lastClonedVoicePayload = null;
+
+        if (vcSpeed) vcSpeed.addEventListener('input', () => { vcSpeedVal.textContent = `${Number(vcSpeed.value).toFixed(2)}x`; });
+        if (vcSteps) vcSteps.addEventListener('input', () => { vcStepsVal.textContent = vcSteps.value; });
+        if (vcCfg) vcCfg.addEventListener('input', () => { vcCfgVal.textContent = Number(vcCfg.value).toFixed(1); });
+
+        document.getElementById('ovVcSampleViBtn')?.addEventListener('click', () => {
+            vcText.value = 'Xin chào mọi người, hôm nay thời tiết thật đẹp và mình rất vui được chia sẻ giọng nói mới này cùng các bạn.';
+            vcLang.value = 'Vietnamese';
+            setElStatus(vcStatus, '🇻🇳 Đã nạp câu mẫu Tiếng Việt.', 'info');
+        });
+        document.getElementById('ovVcSampleEnBtn')?.addEventListener('click', () => {
+            vcText.value = 'Hello everyone, this is a zero-shot voice cloning test powered by OmniVoice.';
+            vcLang.value = 'English';
+            setElStatus(vcStatus, '🇬🇧 Đã nạp câu mẫu Tiếng Anh.', 'info');
+        });
+        document.getElementById('ovVcSampleTagsBtn')?.addEventListener('click', () => {
+            vcText.value = '[surprise-wa] Không ngờ giọng nhân bản lại giống đến vậy! [question-oh] Bạn nghe có nhận ra giọng mình không? [laughter] Thật tuyệt vời!';
+            vcLang.value = 'Vietnamese';
+            setElStatus(vcStatus, '🎭 Đã nạp câu mẫu Biểu cảm ([surprise-wa], [question-oh], [laughter]).', 'info');
+        });
+
+        vcRefFile?.addEventListener('change', async () => {
+            const file = vcRefFile.files && vcRefFile.files[0];
+            if (!file) return;
+            vcFileInfo.textContent = `⏳ Đang chuẩn bị file mẫu "${file.name}"...`;
+            try {
+                const rawBytes = await file.arrayBuffer();
+                vcSelectedWavBlob = await convertAudioBytesToWavBlob(rawBytes, SAMPLE_RATE);
+                if (vcPreviewUrl) URL.revokeObjectURL(vcPreviewUrl);
+                vcPreviewUrl = URL.createObjectURL(vcSelectedWavBlob);
+                vcRefPreview.src = vcPreviewUrl;
+                vcRefPreview.style.display = 'block';
+                const approxSec = ((vcSelectedWavBlob.size - 44) / (SAMPLE_RATE * 2)).toFixed(1);
+                vcFileInfo.textContent = `✅ Đã nạp giọng mẫu: ${file.name} (~${approxSec}s · WAV 48 kHz)`;
+                setElStatus(vcStatus, `Đã nạp file giọng mẫu "${file.name}" (~${approxSec}s). Bấm "✨ Nhân bản & Tạo giọng nói" để thực hiện.`, 'info');
+            } catch (err) {
+                vcSelectedWavBlob = null;
+                vcFileInfo.textContent = `❌ Không đọc được file âm thanh: ${err.message}`;
+            }
+        });
+
+        // Thu âm trực tiếp từ Microphone (3-10 giây)
+        let micStream = null;
+        let micCtx = null;
+        let micProcessor = null;
+        let micChunks = [];
+        let isRecordingMic = false;
+
+        async function stopMicRecording() {
+            isRecordingMic = false;
+            vcRecordBtn.textContent = '🎙️ Ghi âm trực tiếp';
+            vcRecordBtn.classList.remove('active');
+            if (micProcessor) { try { micProcessor.disconnect(); } catch (_) {} micProcessor = null; }
+            const sr = micCtx ? micCtx.sampleRate : SAMPLE_RATE;
+            if (micCtx) { try { await micCtx.close(); } catch (_) {} micCtx = null; }
+            if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+
+            let totalLen = 0;
+            for (const c of micChunks) totalLen += c.length;
+            if (totalLen < sr * 0.8) {
+                vcFileInfo.textContent = '⚠️ Đoạn ghi âm quá ngắn (cần ít nhất 2-3 giây).';
+                return;
+            }
+            const merged = new Float32Array(totalLen);
+            let off = 0;
+            for (const c of micChunks) { merged.set(c, off); off += c.length; }
+            const resampled = resampleFloat32(merged, sr, SAMPLE_RATE);
+            const wavBuf = encodeMonoWav16(resampled, SAMPLE_RATE);
+            vcSelectedWavBlob = new Blob([wavBuf], { type: 'audio/wav' });
+            if (vcPreviewUrl) URL.revokeObjectURL(vcPreviewUrl);
+            vcPreviewUrl = URL.createObjectURL(vcSelectedWavBlob);
+            vcRefPreview.src = vcPreviewUrl;
+            vcRefPreview.style.display = 'block';
+            const durSec = (resampled.length / SAMPLE_RATE).toFixed(1);
+            vcFileInfo.textContent = `✅ Đã thu âm giọng mẫu trực tiếp (~${durSec}s · WAV 48 kHz)`;
+            setElStatus(vcStatus, `Đã thu âm giọng mẫu trực tiếp (~${durSec}s). Bấm "✨ Nhân bản & Tạo giọng nói" để bắt đầu.`, 'info');
+        }
+
+        vcRecordBtn?.addEventListener('click', async () => {
+            if (isRecordingMic) {
+                await stopMicRecording();
+                return;
+            }
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                });
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                micCtx = new AudioCtx();
+                const src = micCtx.createMediaStreamSource(micStream);
+                micProcessor = micCtx.createScriptProcessor(4096, 1, 1);
+                micChunks = [];
+                isRecordingMic = true;
+                micProcessor.onaudioprocess = (e) => {
+                    if (!isRecordingMic) return;
+                    micChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+                };
+                src.connect(micProcessor);
+                micProcessor.connect(micCtx.destination);
+                vcRecordBtn.textContent = '⏹️ Dừng ghi âm';
+                vcRecordBtn.classList.add('active');
+                vcFileInfo.textContent = '🔴 Đang ghi âm giọng mẫu... Hãy nói rõ ràng 1–2 câu (3–8 giây) rồi bấm Dừng ghi âm.';
+            } catch (err) {
+                vcFileInfo.textContent = '❌ Không mở được Microphone: ' + err.message;
+            }
+        });
+
+        vcGenerateBtn?.addEventListener('click', async () => {
+            if (isRecordingMic) {
+                await stopMicRecording();
+            }
+            const text = (vcText.value || '').trim();
+            if (!text) {
+                setElStatus(vcStatus, '⚠️ Vui lòng nhập văn bản cần đọc.', 'error');
+                return;
+            }
+            if (!vcSelectedWavBlob) {
+                setElStatus(vcStatus, '⚠️ Vui lòng tải lên hoặc ghi âm một đoạn giọng mẫu (3–10 giây).', 'error');
+                return;
+            }
+
+            vcGenerateBtn.disabled = true;
+            vcGenerateBtn.textContent = '⏳ Đang nhân bản & tổng hợp (Java 17 ONNX)...';
+            setElStatus(vcStatus, '⏳ Đang nhân bản giọng nói 48 kHz bằng Java 17 ONNX Runtime (models/omnivoice)...', 'info');
+            try {
+                const form = new FormData();
+                form.append('file', vcSelectedWavBlob, 'reference-48k.wav');
+                form.append('text', text);
+                form.append('refText', (vcRefText.value || '').trim());
+                form.append('language', vcLang.value);
+                form.append('instruct', (vcInstruct.value || '').trim());
+                form.append('speed', String(Number(vcSpeed.value) || 1.0));
+                if (vcDuration.value && Number(vcDuration.value) > 0) {
+                    form.append('durationSec', String(Number(vcDuration.value)));
+                }
+                form.append('numStep', String(Number(vcSteps.value) || 32));
+                form.append('guidanceScale', String(Number(vcCfg.value) || 2.0));
+                form.append('denoise', vcDenoise.checked ? 'true' : 'false');
+                form.append('preprocessPrompt', vcPreprocess.checked ? 'true' : 'false');
+                form.append('postprocessOutput', vcPostprocess.checked ? 'true' : 'false');
+
+                const res = await fetch(`${API_BASE}/api/omnivoice/clone`, {
+                    method: 'POST',
+                    body: form
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+                if (vcAudioObjUrl) URL.revokeObjectURL(vcAudioObjUrl);
+                vcAudioObjUrl = b64ToWavUrl(data.audioBase64);
+                vcAudio.src = vcAudioObjUrl;
+                vcAudio.play().catch(() => {});
+
+                vcDownloadBtn.href = vcAudioObjUrl;
+                vcDownloadBtn.style.display = 'inline-flex';
+
+                if (data.autoRefText && !(vcRefText.value || '').trim()) {
+                    vcRefText.value = data.autoRefText;
+                }
+
+                if (data.speaker_emb && data.speaker_emb.length > 0) {
+                    lastClonedVoicePayload = {
+                        description: `OmniVoice Clone (${data.instructPrompt || 'giọng nhân bản'})`,
+                        speaker_emb: data.speaker_emb,
+                        codes: data.codes
+                    };
+                    vcSaveVoiceBox.style.display = 'block';
+                }
+
+                refreshOmniVoiceStatus();
+                const sec = ((data.elapsedMs || 0) / 1000).toFixed(2);
+                const refNote = data.autoRefText ? ` · Mẫu: "${data.autoRefText}"` : '';
+                setElStatus(vcStatus, `✅ Hoàn thành! Độ dài audio: ${data.durationSec}s (xử lý trong ${sec}s) · ${data.baseVoiceSummary}${refNote}`, 'ok');
+            } catch (err) {
+                setElStatus(vcStatus, '❌ Lỗi khi nhân bản giọng nói: ' + err.message, 'error');
+            } finally {
+                vcGenerateBtn.disabled = false;
+                vcGenerateBtn.textContent = '✨ Nhân bản & Tạo giọng nói (Java 17 ONNX Standalone)';
+            }
+        });
+
+        vcSaveBtn?.addEventListener('click', async () => {
+            if (!lastClonedVoicePayload || !lastClonedVoicePayload.speaker_emb) {
+                setElStatus(vcStatus, '⚠️ Hãy bấm Nhân bản & Tạo giọng nói trước khi lưu.', 'error');
+                return;
+            }
+            const name = (vcSaveName.value || '').trim();
+            if (!name) {
+                setElStatus(vcStatus, '⚠️ Vui lòng đặt tên cho giọng nhân bản trước khi lưu.', 'error');
+                vcSaveName.focus();
+                return;
+            }
+            try {
+                await LocalDB.putVoice({
+                    id: name,
+                    name,
+                    description: lastClonedVoicePayload.description,
+                    gender: '',
+                    isSaved: true,
+                    isLocal: true,
+                    engine: 'vieoffine',
+                    speaker_emb: lastClonedVoicePayload.speaker_emb,
+                    codes: lastClonedVoicePayload.codes
+                });
+                await loadVoices(name);
+                setElStatus(vcStatus, `✅ Đã lưu giọng nhân bản "${name}" vào thư viện máy bạn!`, 'ok');
+                vcSaveName.value = '';
+            } catch (err) {
+                setElStatus(vcStatus, '❌ Không lưu được giọng nhân bản: ' + err.message, 'error');
+            }
+        });
     })();
 
     // ==================== INITIAL LOAD ====================
