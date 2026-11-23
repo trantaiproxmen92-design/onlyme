@@ -1,0 +1,896 @@
+{
+    "status": "success",
+    "provider": "minimax",
+    "voices": [
+        {
+            "id": "Afrikaans_female_1_v1",
+            "provider": "minimax",
+            "name": "Outgoing Girl - Bright,Crisp,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Afrikaans_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "afrikaans",
+                "accent": "Bright, Crisp, Resonant"
+            },
+            "category": "minimax",
+            "description": "Bright, clean, and strongly projected, with a fast, rhythmic delivery that feels broadcast-ready. Best for news updates, community announcements, station imaging, and promo reads that need an energetic, articulate host sound."
+        },
+        {
+            "id": "Afrikaans_male_1_v1",
+            "provider": "minimax",
+            "name": "Steady Youth - Deep,Polished,Velvety",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Afrikaans_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "afrikaans",
+                "accent": "Deep, Polished, Velvety"
+            },
+            "category": "minimax",
+            "description": "Deep, rounded, velvety resonance with expressive intonation and crisp articulation, landing formal and authoritative. Ideal for legal disclaimers, radio IDs\/call signs, compliance briefs, and corporate messaging where gravitas matters."
+        },
+        {
+            "id": "Norwegian_female_1_v1",
+            "provider": "minimax",
+            "name": "Upbeat Girl - Jittery,Breathless,Tremulous",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Norwegian_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "norwegian",
+                "accent": "Jittery, Breathless, Tremulous"
+            },
+            "category": "minimax",
+            "description": "Centered around the modern host archetype, this voice features bright, lively, and clear qualities with a positive, confident rhythm. It conveys enthusiasm and optimism, creating an energetic atmosphere. Perfect for lifestyle ads, social media promos, and app tutorials, it’s ideal for roles like brand ambassadors, podcast hosts, or digital guides."
+        },
+        {
+            "id": "Norwegian_male_1_v1",
+            "provider": "minimax",
+            "name": "Reliable Man - Deep,Gravelly,Robust",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Norwegian_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "norwegian",
+                "accent": "Deep, Gravelly, Robust"
+            },
+            "category": "minimax",
+            "description": "Featuring a dynamic announcer vibe, this voice combines strong, bright, resonant tones with fast-paced, energetic speech. It conveys passion and confidence, creating a hype-filled atmosphere. Ideal for high-energy ads, game trailers, and YouTube intros, it’s perfect for lively radio hosts, event MCs, or sports commentators."
+        },
+        {
+            "id": "Nynorsk_female_1_v1",
+            "provider": "minimax",
+            "name": "Shy Girl - Polished,Silky,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Nynorsk_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "nynorsk",
+                "accent": "Polished, Silky, Resonant"
+            },
+            "category": "minimax",
+            "description": "With a “narrator” identity at the core, this voice features warm, light, and steady qualities with an introspective, conversational flow. It conveys sincerity and self-reflection with a calming tone, creating an intimate feel. Perfect for lifestyle works, including personal essays, health apps, and cultural documentaries, it’s ideal for roles like “Narrator,” “Student,” or “Friend.”"
+        },
+        {
+            "id": "Nynorsk_male_1_v1",
+            "provider": "minimax",
+            "name": "Young Gentleman - Airy,Gentle,Bright",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Nynorsk_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "nynorsk",
+                "accent": "Airy, Gentle, Bright"
+            },
+            "category": "minimax",
+            "description": "With clear, natural resonance and a conversational delivery, this voice fits the “Mentor” archetype. It conveys helpfulness and interactive engagement, creating an educational atmosphere. Designed for language apps, instructional videos, and audio guides, it’s perfect for “Instructor” or “Narrator” roles."
+        },
+        {
+            "id": "Slovenian_female_1_v2",
+            "provider": "minimax",
+            "name": "Elegant Lady - Bright,Smooth,Melodic",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Slovenian_female_1_v2",
+            "labels": {
+                "gender": "female",
+                "language": "slovenian",
+                "accent": "Bright, Smooth, Melodic"
+            },
+            "category": "minimax",
+            "description": "Centered around the narrator persona, this voice features warm, seasoned, and soft qualities, with a relaxed and conversational rhythm. It conveys nostalgia and sincerity through thoughtful intonation, creating an intimate atmosphere. Ideal for cultural documentaries, memoirs, and oral histories. Perfect for creating sincere characters like grandmothers, historians, or matriarchs."
+        },
+        {
+            "id": "Slovenian_male_1_v1",
+            "provider": "minimax",
+            "name": "Male Host - Smooth,Warm,Polished",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Slovenian_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "slovenian",
+                "accent": "Smooth, Warm, Polished"
+            },
+            "category": "minimax",
+            "description": "This voice has a smooth, bright, and slightly metallic quality, with clear and rhythmic speech, fitting the game show host archetype. It conveys suspense and authority through a sophisticated style, creating a mysterious atmosphere. Ideal for interactive media uses, including video game introductions, immersive event guides, and instructional prompts. Perfect for narrators, hosts, or authoritative guide roles."
+        },
+        {
+            "id": "Danish_female_1_v1",
+            "provider": "minimax",
+            "name": "Wise Woman - Bright,Articulate,Warm",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Danish_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "danish",
+                "accent": "Bright, Articulate, Warm"
+            },
+            "category": "minimax",
+            "description": "Bright, clear, and warm with a fluent, conversational pace that feels enthusiastic and empathetic. Great for show recaps, lifestyle podcasts, and broadcast segments when you want an engaging, personable commentator tone."
+        },
+        {
+            "id": "Danish_male_1_v1",
+            "provider": "minimax",
+            "name": "Energetic Youth - Bright,Energetic,Polished",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Danish_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "danish",
+                "accent": "Bright, Energetic, Polished"
+            },
+            "category": "minimax",
+            "description": "Bright, energetic, and elegant with an optimistic, natural tone and expressive intonation. Perfect for podcast openings, reality-show recaps, and celebrity interviews when you want warmth, sparkle, and host-level charisma."
+        },
+        {
+            "id": "Swedish_female_1_v1",
+            "provider": "minimax",
+            "name": "Friendly Neighbor - Bright,Conversational,Nasal",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Swedish_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "swedish",
+                "accent": "Bright, Conversational, Nasal"
+            },
+            "category": "minimax",
+            "description": "This voice features clear, smooth, steady resonance with an engaging, narrative quality, fitting the storyteller persona. It conveys both interest and calmness with subtle nuances, creating a cinematic atmosphere. Ideal for entertainment settings like true crime podcasts, audiobooks, and documentaries. Perfect for narrators or reporters needing an engaging voice."
+        },
+        {
+            "id": "Croatian_female_1_v1",
+            "provider": "minimax",
+            "name": "Cheerful Young Lady - Warm,Bright,Clear",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Croatian_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "croatian",
+                "accent": "Warm, Bright, Clear"
+            },
+            "category": "minimax",
+            "description": "Warm, bright, and clear with a natural, inviting flow that feels like an engaging host. Great for podcast intros, social updates, and travel vlogs when you want upbeat friendliness and easy rapport."
+        },
+        {
+            "id": "Swedish_male_1_v1",
+            "provider": "minimax",
+            "name": "Confident Man - Smooth,Bright,Clear",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Swedish_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "swedish",
+                "accent": "Smooth, Bright, Clear"
+            },
+            "category": "minimax",
+            "description": "Presenting a unique storyteller persona, this voice combines clear, lively, and bright tones with a fast-paced, smooth speaking style. It conveys enthusiasm and joy within a conversational range, creating an upbeat atmosphere. Tailored for entertainment scenes, from podcasts to audiobooks and radio ads. Perfect for roles needing dynamic effects like hosts, narrators, or friends."
+        },
+        {
+            "id": "Croatian_male_1_v1",
+            "provider": "minimax",
+            "name": "Distinguished Gentleman - Energetic,Smooth,Articulate",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Croatian_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "croatian",
+                "accent": "Energetic, Smooth, Articulate"
+            },
+            "category": "minimax",
+            "description": "Energetic, smooth, and crystal clear with a natural conversational rhythm that feels approachable and charismatic. Works across digital media—from podcast openings to social content and tutorial videos—when you want confident warmth and strong presence."
+        },
+        {
+            "id": "Slovak_female_1_v1",
+            "provider": "minimax",
+            "name": "Friendly Woman - Bright,Melodic,Sweet",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Slovak_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "slovak",
+                "accent": "Bright, Melodic, Sweet"
+            },
+            "category": "minimax",
+            "description": "This voice has a clear, calm, and loud quality, with smooth and steady delivery, fitting the typical news anchor persona. It conveys urgency and dignity with a professional style, creating a credible atmosphere. Ideal for news uses, including breaking news, political updates, and broadcast programs. Perfect for roles like journalists, correspondents, or narrators."
+        },
+        {
+            "id": "Slovak_male_1_v1",
+            "provider": "minimax",
+            "name": "Amiable Man - Melodic,Warm,Theatrical",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Slovak_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "slovak",
+                "accent": "Melodic, Warm, Theatrical"
+            },
+            "category": "minimax",
+            "description": "This voice features deep, clear, and loud qualities with steady, stable pacing, fitting the typical news anchor persona. It conveys objectivity and reliability with an informative style, creating an authoritative atmosphere. Ideal for media uses like press conferences, podcasts, and daily updates. Perfect for roles like hosts, reporters, or broadcasters with a professional touch."
+        },
+        {
+            "id": "Catalan_female_1_v1",
+            "provider": "minimax",
+            "name": "Graceful Lady - Warm,Articulate,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Catalan_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "catalan",
+                "accent": "Warm, Articulate, Resonant"
+            },
+            "category": "minimax",
+            "description": "Warm, clear, and projected with a natural conversational rhythm—confident, upbeat, and professional. Great for language courses, institutional introductions, and local-documentary style narration."
+        },
+        {
+            "id": "Catalan_male_1_v1",
+            "provider": "minimax",
+            "name": "Reliable Man - Deep,Grainy,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Catalan_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "catalan",
+                "accent": "Deep, Grainy, Resonant"
+            },
+            "category": "minimax",
+            "description": "Clear, musical, and gentle with a smooth, natural pace, delivered in an intimate, conversational style. A great match for audio drama, podcast interviews, and personal essays when you want honest, vulnerable, approachable storytelling."
+        },
+        {
+            "id": "Hungarian_female_1_v1",
+            "provider": "minimax",
+            "name": "Calm Woman - Husky,Textured,Grounded",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Hungarian_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "hungarian",
+                "accent": "Husky, Textured, Grounded"
+            },
+            "category": "minimax",
+            "description": "Soft, sweet, and finely textured with a measured, slightly melancholic rhythm that feels compassionate and hopeful. Great for animation dubbing, interactive cutscenes, and narrative podcasts when you want an emotionally resonant lead or close-friend voice."
+        },
+        {
+            "id": "Hungarian_male_1_v1",
+            "provider": "minimax",
+            "name": "Steady Man - Resonant,Grounded,Clear",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Hungarian_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "hungarian",
+                "accent": "Resonant, Grounded, Clear"
+            },
+            "category": "minimax",
+            "description": "Resonant, steady, and articulate with a natural pace that feels confident, approachable, and smart. Ideal for political analysis, news segments, and documentary narration when you want professional authority without sounding cold."
+        },
+        {
+            "id": "Bulgarian_female_1_v1",
+            "provider": "minimax",
+            "name": "Graceful Lady - Warm,Velvety,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Bulgarian_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "bulgarian",
+                "accent": "Warm, Velvety, Resonant"
+            },
+            "category": "minimax",
+            "description": "Warm, soft, and resonant with an easy, laid-back conversational pace that feels immediately approachable. Great for wellness podcasts, lifestyle audiobooks, and brand manifestos where sincerity and trust are the priority."
+        },
+        {
+            "id": "Bulgarian_male_2_v1",
+            "provider": "minimax",
+            "name": "Upbeat Man - Smooth,Resonant,Clear",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Bulgarian_male_2_v1",
+            "labels": {
+                "gender": "male",
+                "language": "bulgarian",
+                "accent": "Smooth, Resonant, Clear"
+            },
+            "category": "minimax",
+            "description": "Bright, clean, and strongly projected, with a fast, rhythmic delivery that feels broadcast-ready. Best for news updates, community announcements, station imaging, and promo reads that need an energetic, articulate host sound."
+        },
+        {
+            "id": "Hebrew_female_1_v1",
+            "provider": "minimax",
+            "name": "Sage Woman - Clear,Warm,Polished",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Hebrew_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "hebrew",
+                "accent": "Clear, Warm, Polished"
+            },
+            "category": "minimax",
+            "description": "Clear and warm with a steady, mid-tempo flow that feels polished and easy to follow. Ideal for wellness podcasts, nutrition guides, and health apps when you want sincere encouragement and a friendly “trusted advisor” tone."
+        },
+        {
+            "id": "Hebrew_male_1_v1",
+            "provider": "minimax",
+            "name": "Reliable Man - Resonant,Punchy,Grainy",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Hebrew_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "hebrew",
+                "accent": "Resonant, Punchy, Grainy"
+            },
+            "category": "minimax",
+            "description": "Big, powerful, slightly husky projection with rhythmic, emphatic delivery that feels authoritative yet energizing. Built for educational content—from history docs to explainers and e-learning modules—when you need a confident, engaging guide voice."
+        },
+        {
+            "id": "finnish_male_1_v2",
+            "provider": "minimax",
+            "name": "Friendly Boy - Smooth,Clear,Grounded",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=finnish_male_1_v2",
+            "labels": {
+                "gender": "male",
+                "language": "finnish",
+                "accent": "Smooth, Clear, Grounded"
+            },
+            "category": "minimax",
+            "description": "Rounded, clear, and steady with a moderate, well-paced delivery—classic anchor-style presence. Ideal for news clips, documentary narration, and corporate briefings when you need objective authority and a trustworthy broadcast tone."
+        },
+        {
+            "id": "finnish_female_4_v1",
+            "provider": "minimax",
+            "name": "Assertive Woman - Polished,Resonant,Clear",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=finnish_female_4_v1",
+            "labels": {
+                "gender": "female",
+                "language": "finnish",
+                "accent": "Polished, Resonant, Clear"
+            },
+            "category": "minimax",
+            "description": "Rounded, strongly projected, and clear with fluent, moderate pacing—serious and composed on-air delivery. Ideal for news segments, current-affairs podcasts, and documentary narration when you need weight, credibility, and authority."
+        },
+        {
+            "id": "finnish_male_3_v1",
+            "provider": "minimax",
+            "name": "Upbeat Man - Warm,Conversational,Smooth",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=finnish_male_3_v1",
+            "labels": {
+                "gender": "male",
+                "language": "finnish",
+                "accent": "Warm, Conversational, Smooth"
+            },
+            "category": "minimax",
+            "description": "Warm, conversational, and smooth with a relaxed, natural pace that feels genuinely engaged. Great for podcast intros, radio interviews, and social content when you want an approachable host voice with real personality and easy rapport."
+        },
+        {
+            "id": "Filipino_female_1_v1",
+            "provider": "minimax",
+            "name": "Gentle Woman - Clear,Crisp,Grounded",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Filipino_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "filipino",
+                "accent": "Clear, Crisp, Grounded"
+            },
+            "category": "minimax",
+            "description": "Clear, smooth, and youthfully energetic with stable articulation and a serious, principled edge. Ideal for RPG dialogue, animation dubbing, and fantasy audio drama when you want sincerity, resolve, and a straight-shooting lead or apprentice voice."
+        },
+        {
+            "id": "Filipino_male_1_v1",
+            "provider": "minimax",
+            "name": "Cheerful Man - Smooth,Colloquial,Grounded",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Filipino_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "filipino",
+                "accent": "Smooth, Colloquial, Grounded"
+            },
+            "category": "minimax",
+            "description": "Warm, resonant, and down-to-earth with an unhurried, natural pace that feels grounding. Great for financial services ads, brand manifestos, and wellness storytelling when you want thoughtful comfort, sincerity, and mentor-like steadiness."
+        },
+        {
+            "id": "Tamil_female_1_v1",
+            "provider": "minimax",
+            "name": "Mature Woman - Gentle,Warm,Airy",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Tamil_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "tamil",
+                "accent": "Gentle, Warm, Airy"
+            },
+            "category": "minimax",
+            "description": "This voice features warm, smooth, melodic resonance with natural, fluid pronunciation, embodying the storyteller persona. It conveys sincerity and optimism with subtle nuances, creating a comforting atmosphere. Ideal for podcasts, audiobooks, and lifestyle applications. Perfect for hosts or friends needing a friendly voice."
+        },
+        {
+            "id": "Tamil_male_1_v1",
+            "provider": "minimax",
+            "name": "Confident Man - Resonant,Crisp,Energetic",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Tamil_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "tamil",
+                "accent": "Resonant, Crisp, Energetic"
+            },
+            "category": "minimax",
+            "description": "This voice has clear, loud, and confident qualities with moderate speed and clarity, fitting the inspirational speaker persona. It conveys confidence and influence through an informative style, creating an empowering atmosphere. Ideal for personal development fields like financial advice, motivational videos, and seminars. Perfect for persuasive financial advisors, life coaches, or speakers."
+        },
+        {
+            "id": "Persian_female_1_v1",
+            "provider": "minimax",
+            "name": "Anchorwoman - Raspy,Resonant,Textured",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Persian_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "persian",
+                "accent": "Raspy, Resonant, Textured"
+            },
+            "category": "minimax",
+            "description": "Clear, bright, and conversational with smooth, natural rhythm, this voice suits the tech explainer archetype. It conveys detailed information with a participatory tone, creating a trusted atmosphere. Great for eLearning contexts like cybersecurity tutorials, tech podcasts, and educational videos, it’s perfect for roles like “Instructor,” “Analyst,” or “Knowledgeable Host.”"
+        },
+        {
+            "id": "Persian_male_1_v1",
+            "provider": "minimax",
+            "name": "Steady Man - Warm,Rich,Earthy",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Persian_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "persian",
+                "accent": "Warm, Rich, Earthy"
+            },
+            "category": "minimax",
+            "description": "Presenting a unique tech educator vibe, this voice combines clear, energetic tones with a fast-paced, instructional delivery. It conveys confidence and helpfulness, creating a modern, engaging atmosphere. Ideal for digital marketing contexts, including software tutorials, YouTube how-to videos, and marketing webinars, it’s ideal for influencers, instructors, or consultants."
+        },
+        {
+            "id": "Dutch_bossy_leader",
+            "provider": "minimax",
+            "name": "Bossy leader - Deep,Gravelly,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Dutch_bossy_leader",
+            "labels": {
+                "gender": "male",
+                "language": "dutch",
+                "accent": "Deep, Gravelly, Resonant"
+            },
+            "category": "minimax",
+            "description": "Deep, husky, and resonant with deliberate, emphatic articulation that carries command and urgency. Great for high-stakes tactical storytelling, villain monologues, and history docs when you need authority with a cinematic edge."
+        },
+        {
+            "id": "Dutch_kindhearted_girl",
+            "provider": "minimax",
+            "name": "Kind-hearted girl - Smooth,Bright,Gentle",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Dutch_kindhearted_girl",
+            "labels": {
+                "gender": "female",
+                "language": "dutch",
+                "accent": "Smooth, Bright, Gentle"
+            },
+            "category": "minimax",
+            "description": "Smooth, bright, and gentle with a steady, unhurried pace and an encouraging, uplifting tone. Ideal for wellness apps, motivational audiobooks, and educational videos that need reassurance, sincerity, and guided support."
+        },
+        {
+            "id": "Arabic_FriendlyGuy",
+            "provider": "minimax",
+            "name": "Friendly Guy - Smooth,Deep,Polished",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Arabic_FriendlyGuy",
+            "labels": {
+                "gender": "male",
+                "language": "arabic",
+                "accent": "Smooth, Deep, Polished"
+            },
+            "category": "minimax",
+            "description": "Smooth, deep, and rounded with refined phrasing and clear diction, carrying a discreetly protective, high-end elegance. Works well for visual novels, period-style storytelling, and animated dialogue that needs a composed, aristocratic flavor."
+        },
+        {
+            "id": "Arabic_CalmWoman",
+            "provider": "minimax",
+            "name": "Calm Woman - Warm,Smooth,Velvety",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Arabic_CalmWoman",
+            "labels": {
+                "gender": "female",
+                "language": "arabic",
+                "accent": "Warm, Smooth, Velvety"
+            },
+            "category": "minimax",
+            "description": "Warm, smooth, velvety texture with calm, clear pacing that feels polished and empathetic. A strong fit for audiobooks, literary readings, and wellness\/education narration that benefits from a thoughtful, reassuring tone."
+        },
+        {
+            "id": "Turkish_Trustworthyman",
+            "provider": "minimax",
+            "name": "Trustworthy man - Grounded,Reassuring,Authentic",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Turkish_Trustworthyman",
+            "labels": {
+                "gender": "male",
+                "language": "turkish",
+                "accent": "Grounded, Reassuring, Authentic"
+            },
+            "category": "minimax",
+            "description": "This voice features deep, raspy, and warm resonance with measured, thoughtful enunciation, fitting the wise persona. It conveys wonder and sincerity through solid nuances, creating a comforting atmosphere. Perfect for introspective ads, character monologues, and documentary narration. Ideal for roles like \"wise elders\" or \"observers\" needing an authentic voice."
+        },
+        {
+            "id": "Turkish_CalmWoman",
+            "provider": "minimax",
+            "name": "Calm Woman - Sophisticated,Intellectual,Captivating",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Turkish_CalmWoman",
+            "labels": {
+                "gender": "female",
+                "language": "turkish",
+                "accent": "Sophisticated, Intellectual, Captivating"
+            },
+            "category": "minimax",
+            "description": "Presenting a unique storyteller persona, this voice combines clear, lively, and bright tones with a fast-paced, smooth speaking style. It conveys enthusiasm and joy within a conversational range, creating an upbeat atmosphere. Tailored for entertainment scenes, from podcasts to audiobooks and radio ads. Perfect for roles needing dynamic effects like hosts, narrators, or friends."
+        },
+        {
+            "id": "czech_female_2_v2",
+            "provider": "minimax",
+            "name": "Elegant Lady - Graceful",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=czech_female_2_v2",
+            "labels": {
+                "gender": "female",
+                "language": "czech",
+                "accent": "Graceful"
+            },
+            "category": "minimax",
+            "description": "Bright, projected, and smooth with fast, clean pacing and an excited, welcoming tone. Ideal for lifestyle podcasts, celebrity interviews, and event promos where charm, friendliness, and momentum matter."
+        },
+        {
+            "id": "Russian_Energetic_Boy_v2",
+            "provider": "minimax",
+            "name": "Energetic Boy - Bright,High-Pitched,Youthful",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Russian_Energetic_Boy_v2",
+            "labels": {
+                "gender": "male",
+                "language": "russian",
+                "accent": "Bright, High-Pitched, Youthful"
+            },
+            "category": "minimax",
+            "description": "This voice features a bright, playful, and spirited youthful male delivery with a distinct energetic boy-next-door quality. Ideal for children’s animation, toy commercials, and educational gaming apps. Also well-suited for lighthearted storytelling, youth-oriented radio spots, and friendly character narrations requiring an authentic, innocent charm."
+        },
+        {
+            "id": "czech_female_5_v7",
+            "provider": "minimax",
+            "name": "Steadfast Narrator - Clear,Polished,Grounded",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=czech_female_5_v7",
+            "labels": {
+                "gender": "female",
+                "language": "czech",
+                "accent": "Clear, Polished, Grounded"
+            },
+            "category": "minimax",
+            "description": "Clear, smooth, and steady with clean articulation and an information-forward delivery that sounds objective and confident. Best for news clips, current-affairs podcasts, and legal updates where credibility and clarity are essential."
+        },
+        {
+            "id": "czech_male_1_v1",
+            "provider": "minimax",
+            "name": "Assured Presenter - Deep,Smooth,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=czech_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "czech",
+                "accent": "Deep, Smooth, Resonant"
+            },
+            "category": "minimax",
+            "description": "Deep, steady, and strongly projected with clear, consistent pacing and a serious, authoritative edge. Ideal for daily news reads, political commentary, and investigative reporting that needs weight and trust."
+        },
+        {
+            "id": "Greek_female_2_sample3",
+            "provider": "minimax",
+            "name": "Girl Next Door - Raspy,Husky,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Greek_female_2_sample3",
+            "labels": {
+                "gender": "female",
+                "language": "greek",
+                "accent": "Raspy, Husky, Resonant"
+            },
+            "category": "minimax",
+            "description": "Husky, low, and big-voiced with fast, rhythmic delivery that carries witty, playful irritation. Great for podcast anecdotes, broadcast ads, and social content when you want charm, sass, and an engaging modern narrator feel."
+        },
+        {
+            "id": "greek_male_1a_v1",
+            "provider": "minimax",
+            "name": "Thoughtful Mentor - Smooth,Warm,Approachable",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=greek_male_1a_v1",
+            "labels": {
+                "gender": "male",
+                "language": "greek",
+                "accent": "Smooth, Warm, Approachable"
+            },
+            "category": "minimax",
+            "description": "Warm, smooth, and velvety with a calm, conversational delivery that feels intimate and sincere. Ideal for biography podcasts, cultural audio guides, and narrative openings when you want a compelling narrator voice with emotional depth."
+        },
+        {
+            "id": "Greek_female_1_sample1",
+            "provider": "minimax",
+            "name": "Gentle Lady - Warm,Polished,Resonant",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Greek_female_1_sample1",
+            "labels": {
+                "gender": "female",
+                "language": "greek",
+                "accent": "Warm, Polished, Resonant"
+            },
+            "category": "minimax",
+            "description": "Warm, rounded, and strongly projected with clear, natural pacing—confident yet intimate. Perfect for interview segments, social documentaries, and audiobook hosting when you want empathy, presence, and a trustworthy interviewer or narrator tone."
+        },
+        {
+            "id": "Malay_female_2_v1",
+            "provider": "minimax",
+            "name": "Easygoing Neighbor - Bright,Warm,Expressive",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Malay_female_2_v1",
+            "labels": {
+                "gender": "female",
+                "language": "malay",
+                "accent": "Bright, Warm, Expressive"
+            },
+            "category": "minimax",
+            "description": "Centered around the “Narrator” role, this voice showcases a bright, warm, and expressive quality with a natural, fluid rhythm. Its friendly tone communicates humor and sincerity, creating an inviting atmosphere. Perfect for lifestyle content such as social media, podcast anecdotes, and radio plays, ideal for roles like “Aunt,” “Confidante,” or “Host” with sincere charm."
+        },
+        {
+            "id": "Malay_female_1_v1",
+            "provider": "minimax",
+            "name": "Passionate Lady - Bright,Textured,Expressive",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Malay_female_1_v1",
+            "labels": {
+                "gender": "female",
+                "language": "malay",
+                "accent": "Bright, Textured, Expressive"
+            },
+            "category": "minimax",
+            "description": "Presenting a unique influencer vibe, this voice combines bright, rich, and expressive tones with a natural, laid-back delivery. It conveys candid, thoughtful emotion within a resonant range, creating a genuine atmosphere. Ideal for podcasts, social media content, and candid vlogs, this is perfect for hosts, interviewees, or peers looking to build attraction."
+        },
+        {
+            "id": "Malay_male_1_v1",
+            "provider": "minimax",
+            "name": "Seasoned Man - Deep,Firm,Polished",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Malay_male_1_v1",
+            "labels": {
+                "gender": "male",
+                "language": "malay",
+                "accent": "Deep, Firm, Polished"
+            },
+            "category": "minimax",
+            "description": "Deep, firm, and resonant with clear, steady articulation, this voice embodies the authority of a news anchor. With formal nuances, it conveys confidence and reliability, establishing trust. Designed for broadcast settings such as breaking news, political reporting, and corporate announcements, it’s ideal for reporters or official figures."
+        },
+        {
+            "id": "German_PlayfulMan",
+            "provider": "minimax",
+            "name": "Playful Man - Youthful,Bright,Crisp",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=German_PlayfulMan",
+            "labels": {
+                "gender": "male",
+                "language": "de",
+                "accent": "Youthful, Bright, Crisp"
+            },
+            "category": "minimax",
+            "description": "Youthful, bright, and crisp with an effortless conversational flow that feels friendly and candid. Ideal for teen audiobooks, social storytelling, and animated vlogs when you want warmth, honesty, and charming “best-friend” energy."
+        },
+		{
+            "id": "Vietnamese_Cute_Girl_v1",
+            "provider": "minimax",
+            "name": "Cute Girl - Crisp,Friendly,Bright",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Cute_Girl_v1",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Crisp, Friendly, Bright"
+            },
+            "category": "minimax",
+            "description": "This voice features a bright, articulate, and rhythmic timbre with a neutral Northern Vietnamese accent. Ideal for educational tutorials and \"how-to\" guides. Also well-suited for professional training videos, academic narrations, and informative podcasts."
+        },
+        {
+            "id": "Vietnamese_Cheerful_Instructor_v1",
+            "provider": "minimax",
+            "name": "Cheerful Instructor - Well-Paced,Cheerful,Resonate",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Cheerful_Instructor_v1",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Well-Paced, Cheerful, Resonate"
+            },
+            "category": "minimax",
+            "description": "This voice features an energetic, youthful, and expressive timbre with a dynamic Northern Vietnamese accent. Ideal for entertainment projects, character vlogs, and narrative storytelling. Also well-suited for social media promotions, gaming commentary, and variety show segments."
+        },
+        {
+            "id": "Vietnamese_Male_Narrator_v1",
+            "provider": "minimax",
+            "name": "Male Narrator - Resonant,Warm,Narrative",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Male_Narrator_v1",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Resonant, Warm, Narrative"
+            },
+            "category": "minimax",
+            "description": "This voice features a warm, gentle, and encouraging timbre with a friendly Southern Vietnamese accent. Ideal for motivational speeches and personal development content. Also well-suited for lifestyle podcasts, mental health guides, and introspective documentaries."
+        },
+        {
+            "id": "Vietnamese_Audiobook_woman_v2",
+            "provider": "minimax",
+            "name": "Audiobook Woman - Warm,Low-Paced,Clear",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Audiobook_woman_v2",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Warm, Low-Paced, Clear"
+            },
+            "category": "minimax",
+            "description": "This voice features a smooth, warm, and serene timbre with a formal Northern Vietnamese accent. Ideal for spiritual teachings, guided meditations, and audiobooks on philosophy or mindfulness. Also well-suited for moral education, religious narrations, and content requiring a compassionate and tranquil delivery."
+        },
+        {
+            "id": "Vietnamese_Professional_Assistant_v1",
+            "provider": "minimax",
+            "name": "Dependable Woman - Warm,Smooth,Inviting",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Professional_Assistant_v1",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Warm, Smooth, Inviting"
+            },
+            "category": "minimax",
+            "description": "This voice features a versatile, articulate, and expressive timbre with a polished Northern Vietnamese accent. Also well-suited for narrative podcasts, cinematic voiceovers, and high-quality multimedia presentations."
+        },
+        {
+            "id": "Vietnamese_Podcast_Host_v2",
+            "provider": "minimax",
+            "name": "Podcast Host - Resonant,Fast,Precise",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Podcast_Host_v2",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Resonant, Fast, Precise"
+            },
+            "category": "minimax",
+            "description": "This voice features a deep, resonant, and authoritative timbre with a polished Northern Vietnamese accent. Ideal for news broadcasting and formal announcements. Also well-suited for event reporting, corporate presentations, and instructional briefings."
+        },
+        {
+            "id": "Vietnamese_crisp_announcer_v2",
+            "provider": "minimax",
+            "name": "Crisp Woman - Crisp,Fluid,Polished",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_crisp_announcer_v2",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Crisp, Fluid, Polished"
+            },
+            "category": "minimax",
+            "description": "This voice features a crisp, bright, and energetic timbre with a neutral Northern Vietnamese accent. Ideal for high-impact promotional videos and energetic commercials. Also well-suited for variety show announcements, lively character dubbing, and spirited radio segments."
+        },
+        {
+            "id": "Vietnamese_polished_Announcer_v3",
+            "provider": "minimax",
+            "name": "Polished Announcer - Bright,Polished,Articulate",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_polished_Announcer_v3",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Bright, Polished, Articulate"
+            },
+            "category": "minimax",
+            "description": "This voice features a deep, resonant, and professional timbre with a polished Northern Vietnamese accent. Ideal for audiobooks and narrative storytelling. Also well-suited for professional documentaries, long-form reporting, and corporate brand videos."
+        },
+        {
+            "id": "Vietnamese_patient_Instructor_v1",
+            "provider": "minimax",
+            "name": "Patient Instructor - Informative,Neutral,Clear",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_patient_Instructor_v1",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Informative, Neutral, Clear"
+            },
+            "category": "minimax",
+            "description": "This voice features a warm, calm, and soothing timbre with a steady Northern Vietnamese accent. Ideal for storytelling and audiobooks. Also well-suited for character narration, guided meditations, and relaxed educational content."
+        },
+        {
+            "id": "Vietnamese_Steady_Instructor_v1",
+            "provider": "minimax",
+            "name": "Steady Instructor - Resonant,Smooth,Informative",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Steady_Instructor_v1",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Resonant, Smooth, Informative"
+            },
+            "category": "minimax",
+            "description": "This voice features a clear, steady, and neutral timbre with a formal Northern Vietnamese accent. Ideal for educational tutorials and training videos. Also well-suited for professional audiobooks, corporate orientations, and e-learning platforms."
+        },
+        {
+            "id": "Vietnamese_kindhearted_girl",
+            "provider": "minimax",
+            "name": "Kind-hearted girl - Compassionate,Uplifting,Heartwarming",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_kindhearted_girl",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Compassionate, Uplifting, Heartwarming"
+            },
+            "category": "minimax",
+            "description": "Centered around the supportive mentor persona, this voice features gentle, warm, light qualities with a calm, soothing rhythm. It conveys sincerity and encouragement through a compassionate tone, creating a motivating effect. Ideal for health-related work, like self-help apps, motivational audiobooks, and educational guidance. Perfect for mentors, friends, or narrators needing a heartwarming effect."
+        },
+        {
+            "id": "Vietnamese_Warm_Narrator_v1",
+            "provider": "minimax",
+            "name": "Warm Narrator - Clean,Warm,Measured",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Warm_Narrator_v1",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Clean, Warm, Measured"
+            },
+            "category": "minimax",
+            "description": "This voice features a deep, resonant, and stable timbre with a formal Northern Vietnamese accent. Ideal for industrial reports, news broadcasting, and technical briefings. Also well-suited for government announcements, safety instructional videos, and financial market updates."
+        },
+        {
+            "id": "Vietnamese_male_1_v2",
+            "provider": "minimax",
+            "name": "Friendly Man - Persuasive,Dynamic,High-Energy",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_male_1_v2",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Persuasive, Dynamic, High-Energy"
+            },
+            "category": "minimax",
+            "description": "This voice presents a unique promoter persona, blending loud, crisp, and energetic tones with powerful and clear delivery. It conveys excitement and confidence within a persuasive range, creating a dynamic atmosphere. Ideal for commercial settings, including online game ads, app previews, and promotional videos. Perfect for roles like game commentators, brand ambassadors, or event hosts needing high-energy effects."
+        },
+        {
+            "id": "Vietnamese_Articulate_Assistant_v1",
+            "provider": "minimax",
+            "name": "Articulate Assistant - Bright,Crisp,Precise",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Articulate_Assistant_v1",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Bright, Crisp, Precise"
+            },
+            "category": "minimax",
+            "description": "This voice features a warm, gentle, and melodic timbre with a friendly Southern Vietnamese accent. Ideal for customer service applications and virtual assistants. Also well-suited for lifestyle podcasts, interactive storytelling, and casual promotional videos."
+        },
+        {
+            "id": "Vietnamese_female_4_v1",
+            "provider": "minimax",
+            "name": "Confident Woman - Professional,Inviting,Polished",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_female_4_v1",
+            "labels": {
+                "gender": "female",
+                "language": "vi",
+                "accent": "Professional, Inviting, Polished"
+            },
+            "category": "minimax",
+            "description": "This voice has smooth, bright, and clear qualities with steady, flowing speech, ideal for podcast hosts. It conveys warmth and sincerity through a professional style, creating a friendly atmosphere. Perfect for broadcasting, including radio show segments, podcast introductions, and sponsored content. Ideal for roles like elegant hosts, announcers, or commentators."
+        },
+        {
+            "id": "Vietnamese_Professional_Narrator_v2",
+            "provider": "minimax",
+            "name": "Professional Narrator - Warm,Neutral,Measured",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Professional_Narrator_v2",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Warm, Neutral, Measured"
+            },
+            "category": "minimax",
+            "description": "This voice features a deep, steady, and authoritative timbre with a polished Northern Vietnamese accent. Ideal for documentary narration and news broadcasting. Also well-suited for corporate branding videos, professional audiobooks, and formal public announcements."
+        },
+        {
+            "id": "Vietnamese_Serene_Man",
+            "provider": "minimax",
+            "name": "Serene Man - Solemn,Cinematic,Captivating",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Serene_Man",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Solemn, Cinematic, Captivating"
+            },
+            "category": "minimax",
+            "description": "This narrator voice has deep, warm, and resonant qualities with a steady, thoughtful style. It conveys solemnity and reverence with a refined tone, creating a cinematic presence. Ideal for historical documentaries, cultural retrospectives, and audiobooks. Perfect for roles like \"historians,\" \"wise figures,\" or \"narrators\" requiring an engaging performance."
+        },
+        {
+            "id": "Vietnamese_Professional_Guide_v6",
+            "provider": "minimax",
+            "name": "Professional Guide - Clear,Informative,Consistent",
+            "preview_url": "https:\/\/tool.thienphuads.com\/minimax-clone-test\/api\/minimax_catalog.php?action=audio&voice_id=Vietnamese_Professional_Guide_v6",
+            "labels": {
+                "gender": "male",
+                "language": "vi",
+                "accent": "Clear, Informative, Consistent"
+            },
+            "category": "minimax",
+            "description": "This voice features a smooth, clear, and balanced timbre with a neutral Northern Vietnamese accent. Ideal for e-learning modules and instructional videos where clarity is paramount. Also well-suited for business presentations, company training, and professional narrations."
+        }
+    ],
+    "count": 50,
+    "total": 668,
+    "page": 1,
+    "has_more": true,
+    "next_page": 2,
+    "total_is_library": true
+}

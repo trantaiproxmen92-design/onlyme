@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<section th:fragment="tabStt" id="tab-stt" class="tab-panel">
+    <div class="page-header">
+        <div>
+            <h2 class="page-title">📝 Giọng nói → Văn bản · SoundText Realtime &amp; Video</h2>
+            <p class="page-sub">Engine chuẩn <b>SoundText 100% Offline:</b> <code>Silero VAD v5</code> + <code>Gipformer-65M</code> (Việt siêu tốc) + <code>SenseVoiceSmall</code> (Anh/Nhật/Trung/Hàn) + <code>OpusMT</code> · Xuất đủ <b>2 dòng (Gốc + Tiếng Việt)</b></p>
+        </div>
+        <div class="row" style="margin:0;">
+            <button id="sttFloatingBtn" type="button" class="btn-secondary btn-sm" title="Mở cửa sổ phụ đề nổi 2 dòng giống SoundText">🪟 Phụ đề nổi (2 dòng)</button>
+        </div>
+    </div>
+
+    <!-- THANH CHỌN NGÔN NGỮ & TUỲ CHỌN CHUNG -->
+    <div class="card" style="padding:12px 16px; margin-bottom:14px;">
+        <div class="row" style="margin:0; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span style="font-size:0.84rem; font-weight:700; color:#f0c964;">🌐 Ngôn ngữ nguồn:</span>
+                <select id="sttLangSelect" style="width:auto; min-width:255px;">
+                    <option value="vi" selected>🇻🇳 Tiếng Việt (Gipformer-65M siêu tốc)</option>
+                    <option value="auto">🌐 Tự nhận diện Anh·Nhật·Trung·Hàn (SenseVoice)</option>
+                    <option value="en">🇺🇸 Tiếng Anh (SenseVoice + Dịch VI Offline)</option>
+                    <option value="ja">🇯🇵 Tiếng Nhật (SenseVoice + Dịch VI)</option>
+                    <option value="zh">🇨🇳 Tiếng Trung (SenseVoice + Dịch VI)</option>
+                    <option value="ko">🇰🇷 Tiếng Hàn (SenseVoice + Dịch VI)</option>
+                </select>
+            </div>
+            <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:0.82rem; color:#cbd5e1;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                    <input id="sttAutoTranslateCb" type="checkbox" checked style="width:auto; accent-color:#2dd4bf;">
+                    <span>🇻🇳 Xuất 2 dòng (Gốc + Dịch Tiếng Việt)</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                    <input id="sttDiarizeCb" type="checkbox" checked style="width:auto; accent-color:#f0c964;">
+                    <span>👥 Phân biệt người nói (S1, S2)</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;" title="Chạy AI denoiser.onnx 48kHz lọc nhạc nền/tiếng ồn video trước khi nhận diện">
+                    <input id="sttDenoiseCb" type="checkbox" style="width:auto; accent-color:#5eead4;">
+                    <span>🔇 Lọc tạp âm AI</span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- CARD 1 & 2: REALTIME TRỰC TIẾP (TRỄ 1-2s) + XÁC ĐỊNH CHỮ TRONG VIDEO / AUDIO -->
+    <div class="grid-2" style="margin-bottom:14px;">
+        <!-- Cột trái: SoundText Realtime (trễ ~1-2s) -->
+        <div class="card" style="margin-bottom:0; display:flex; flex-direction:column;">
+            <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                <h3 style="margin:0; font-size:1.0rem; color:#f0c964;">🎙️ 1. Realtime trực tiếp (trễ ~1–2s)</h3>
+                <span id="sttMicTimer" style="font-family:monospace; font-weight:700; color:#5eead4;">00:00.0</span>
+            </div>
+            <div class="row" style="margin-bottom:8px;">
+                <select id="sttSourceSelect" style="flex:1;">
+                    <option value="mic" selected>🎙️ Micro (Bạn)</option>
+                    <option value="system">🖥️ Âm thanh máy / Tab (YouTube, Zoom, Meet...)</option>
+                    <option value="both">🎙️+🖥️ Cả hai (Mic + Âm thanh máy)</option>
+                </select>
+                <button id="sttMicStartBtn" type="button" class="btn-primary">▶ Bắt đầu Realtime</button>
+                <button id="sttMicStopBtn" type="button" class="btn-danger" style="display:none;">■ Dừng &amp; Lưu</button>
+            </div>
+            <!-- VU Level Meter giống SoundText -->
+            <div style="height:6px; border-radius:4px; background:rgba(15,23,42,0.85); overflow:hidden; margin-bottom:10px; border:1px solid var(--border);">
+                <div id="sttVuBar" style="height:100%; width:0%; background:linear-gradient(90deg,#2dd4bf,#f0c964); transition:width 50ms linear;"></div>
+            </div>
+            <!-- Khung ĐANG NHẬN DIỆN (Partial 1-2s giống SoundText) -->
+            <div id="sttLiveBox" style="flex:1; min-height:86px; padding:10px 12px; border-radius:10px; background:rgba(8,16,22,0.85); border:1px dashed var(--border); display:flex; flex-direction:column; gap:6px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.72rem; font-weight:700; color:#94a3b8; letter-spacing:0.04em;">
+                    <span>ĐANG NHẬN DIỆN REALTIME (CẬP NHẬT MỖI ~1.2s)</span>
+                    <span id="sttLiveLatency" style="color:#5eead4; font-family:monospace;"></span>
+                </div>
+                <div id="sttPartialOrig" style="font-size:0.9rem; color:#f8fafc; min-height:22px;">
+                    <span style="color:var(--muted); font-style:italic;">Chọn nguồn thu rồi bấm "▶ Bắt đầu Realtime"...</span>
+                </div>
+                <div id="sttPartialVi" style="font-size:0.88rem; color:#5eead4; min-height:20px;"></div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Xác định chữ trong Video / Audio -->
+        <div class="card" style="margin-bottom:0; display:flex; flex-direction:column;">
+            <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                <h3 style="margin:0; font-size:1.0rem; color:#5eead4;">🎬 2. Xác định chữ trong Video / Audio</h3>
+                <button id="sttClearBtn" type="button" class="btn-secondary btn-sm">🗑 Xoá tất cả</button>
+            </div>
+            <div id="sttDropZone" class="srt-dropzone" style="padding:10px 14px; margin-bottom:10px;">
+                <div>
+                    <div style="font-weight:700; font-size:0.88rem;">Kéo thả hoặc chọn file Video / Audio</div>
+                    <div id="sttFileMeta" style="font-size:0.78rem; color:var(--muted); margin-top:2px;">.mp4, .webm, .mkv, .mov, .mp3, .wav, .m4a...</div>
+                </div>
+                <div>
+                    <input id="sttFileInput" type="file" accept="video/*,audio/*" style="display:none;">
+                    <button id="sttPickFileBtn" type="button" class="btn-secondary btn-sm">📁 Chọn Video/Audio</button>
+                </div>
+            </div>
+
+            <div class="row" style="margin-bottom:8px;">
+                <button id="sttVideoRunBtn" type="button" class="btn-primary" style="flex:1;">⚡ Xác định chữ trong Video / Audio (SoundText AI)</button>
+            </div>
+
+            <!-- Trình phát Video kèm phụ đề 2 dòng trực tiếp -->
+            <div id="sttVideoWrap" style="display:none; position:relative; border-radius:10px; overflow:hidden; background:#000; border:1px solid var(--border);">
+                <video id="sttVideoPlayer" controls style="width:100%; max-height:220px; display:block;"></video>
+                <div id="sttVideoSubOverlay" style="position:absolute; left:8px; right:8px; bottom:38px; text-align:center; pointer-events:none; display:none;">
+                    <div style="display:inline-block; max-width:94%; background:rgba(4,10,16,0.82); padding:5px 10px; border-radius:7px; border:1px solid rgba(45,212,191,0.35);">
+                        <div id="sttVideoSubOrig" style="font-size:0.84rem; color:#fef08a; line-height:1.3;"></div>
+                        <div id="sttVideoSubVi" style="font-size:0.88rem; font-weight:700; color:#5eead4; line-height:1.35;"></div>
+                    </div>
+                </div>
+            </div>
+            <audio id="sttFileAudio" controls style="width:100%; margin-top:6px; display:none;"></audio>
+        </div>
+    </div>
+
+    <div id="sttStatus" class="status info" style="margin-bottom:14px;"></div>
+
+    <!-- CARD 3: KẾT QUẢ 2 DÒNG (GỐC CHƯA DỊCH + ĐÃ DỊCH TIẾNG VIỆT) & XUẤT FILE -->
+    <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+            <div class="sub-tabs" style="margin:0;">
+                <button type="button" class="stt-subtab-btn sub-tab-btn active" data-stttab="segments">📋 Phân đoạn 2 dòng SRT (<span id="sttSegCount">0</span>)</button>
+                <button type="button" class="stt-subtab-btn sub-tab-btn" data-stttab="plain">📄 2 khung Văn bản (.TXT)</button>
+                <button type="button" class="stt-subtab-btn sub-tab-btn" data-stttab="srtpreview">🎬 Xem trước .SRT</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button id="sttRetranslateOfflineBtn" type="button" class="btn-secondary btn-sm" title="Dịch lại toàn bộ cột Gốc (Tiếng Anh) sang Tiếng Việt 100% Offline">🧠 Dịch VI Offline</button>
+                <button id="sttRetranslateOnlineBtn" type="button" class="btn-secondary btn-sm" title="Dịch lại toàn bộ cột Gốc (mọi ngôn ngữ) sang Tiếng Việt qua Google Translate khi có mạng">🌐 Dịch VI Online</button>
+                <button id="sttAddRowBtn" type="button" class="btn-secondary btn-sm">+ Thêm dòng</button>
+            </div>
+        </div>
+
+        <div id="sttpane-segments" class="stt-subpane sub-pane active">
+            <div class="ch-table-wrap" style="max-height:430px;">
+                <table class="ch-table">
+                    <thead>
+                        <tr>
+                            <th style="width:76px;"># / Người</th>
+                            <th style="width:218px;">Mốc thời gian (Start → End)</th>
+                            <th>2 Dòng nội dung chính: 🌐 Gốc (chưa dịch) &amp; 🇻🇳 Đã dịch Tiếng Việt</th>
+                            <th style="width:82px; text-align:right;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sttSegTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="sttpane-plain" class="stt-subpane sub-pane">
+            <div class="grid-2" style="gap:12px;">
+                <div>
+                    <div style="font-size:0.82rem; font-weight:700; color:#f0c964; margin-bottom:6px;">🌐 Dòng 1 — Nội dung gốc (chưa dịch)</div>
+                    <textarea id="sttPlainOrigTextarea" style="min-height:260px;" placeholder="Nội dung gốc chưa dịch sẽ hiện tại đây..."></textarea>
+                </div>
+                <div>
+                    <div style="font-size:0.82rem; font-weight:700; color:#5eead4; margin-bottom:6px;">🇻🇳 Dòng 2 — Nội dung đã dịch sang Tiếng Việt</div>
+                    <textarea id="sttPlainViTextarea" style="min-height:260px; border-color:rgba(45,212,191,0.35);" placeholder="Bản dịch Tiếng Việt sẽ hiện tại đây..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div id="sttpane-srtpreview" class="stt-subpane sub-pane">
+            <textarea id="sttSrtPreviewBox" readonly style="min-height:260px; font-family:monospace; font-size:0.84rem;" placeholder="Nội dung file .SRT chuẩn (2 dòng song ngữ hoặc 1 dòng) sẽ tự tạo tại đây..."></textarea>
+        </div>
+
+        <!-- THANH XUẤT FILE & CHUYỂN NHANH SANG CÁC TAB KHÁC -->
+        <div class="conv-footer-bar" style="margin-top:14px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select id="sttExportModeSelect" style="width:auto; min-width:195px; padding:6px 10px; font-size:0.82rem;">
+                    <option value="both" selected>📝 Xuất 2 dòng (Gốc + Dịch VI)</option>
+                    <option value="vi">🇻🇳 Chỉ bản dịch Tiếng Việt</option>
+                    <option value="orig">🌐 Chỉ bản gốc (chưa dịch)</option>
+                </select>
+                <button id="sttExportTxtBtn" type="button" class="btn-primary btn-sm">⬇ Xuất .TXT</button>
+                <button id="sttExportSrtBtn" type="button" class="btn-success btn-sm">⬇ Xuất .SRT</button>
+                <button id="sttExportVttBtn" type="button" class="btn-secondary btn-sm">⬇ Xuất .VTT</button>
+                <button id="sttExportJsonBtn" type="button" class="btn-secondary btn-sm">⬇ Xuất .JSON</button>
+                <button id="sttCopyBtn" type="button" class="btn-secondary btn-sm">📋 Sao chép</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="sttSendToSrtBtn" type="button" class="btn-secondary btn-sm">🎬 Đưa sang Lồng tiếng SRT</button>
+                <button id="sttSendToTtsBtn" type="button" class="btn-secondary btn-sm">🎙️ Đưa sang Đọc văn bản</button>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

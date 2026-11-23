@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<div th:fragment="voicePickerModal" id="voicePickerModal" class="modal-backdrop">
+    <div class="modal-box vp-modal-box">
+        <div class="modal-head" style="margin-bottom:12px;">
+            <h3 style="margin:0; font-size:1.12rem;">Chọn giọng nói</h3>
+            <button id="vpCloseBtn" type="button" class="btn-secondary btn-sm">✕</button>
+        </div>
+
+        <!-- Tabs: Giọng VieOffine / Có sẵn / 11Lab / Mimax / Vbee / Gợi ý / Bảng xếp hạng / Giọng của tôi / Yêu thích -->
+        <div class="vp-tabs">
+            <button type="button" class="vp-tab active" data-vptab="all">Giọng VieOffine <span id="vpCountAll" class="vp-tab-count">0</span></button>
+            <button type="button" class="vp-tab" data-vptab="ready">✅ Có sẵn <span id="vpCountReady" class="vp-tab-count">0</span></button>
+            <button type="button" class="vp-tab" data-vptab="11lab">🎙️ 11Lab <span id="vpCount11lab" class="vp-tab-count">0</span></button>
+            <button type="button" class="vp-tab" data-vptab="mimax">🤖 Mimax <span id="vpCountMimax" class="vp-tab-count">0</span></button>
+            <button type="button" class="vp-tab" data-vptab="vbee">🐝 Vbee <span id="vpCountVbee" class="vp-tab-count">0</span></button>
+            <button type="button" class="vp-tab" data-vptab="featured">✨ Gợi ý</button>
+            <button type="button" class="vp-tab" data-vptab="ranked">📊 Bảng xếp hạng</button>
+            <button type="button" class="vp-tab" data-vptab="mine">Giọng của tôi <span id="vpCountMine" class="vp-tab-count">0</span></button>
+            <button type="button" class="vp-tab" data-vptab="fav">Yêu thích <span id="vpCountFav" class="vp-tab-count">0</span></button>
+        </div>
+
+        <!-- Thanh tìm kiếm + Tiếng Anh + Lọc -->
+        <div class="vp-search-row">
+            <input id="vpSearchInput" type="text" placeholder="🔍 Tìm theo tên, tag, vùng miền..." style="flex:1;">
+            <button id="vpQuickEnBtn" type="button" class="vp-pill-toggle">🌐 Tiếng Anh</button>
+            <button id="vpFilterToggleBtn" type="button" class="vp-pill-toggle">🎛 Lọc</button>
+        </div>
+
+        <!-- Panel Lọc nâng cao -->
+        <div id="vpFilterPanel" class="vp-filter-panel">
+            <div class="vp-filter-head">
+                <strong>Lọc nâng cao</strong>
+                <button id="vpFilterCloseBtn" type="button" class="btn-secondary btn-sm" style="padding:2px 7px; background:transparent; border:none;">✕</button>
+            </div>
+            <div class="vp-filter-row">
+                <span class="vp-filter-label">Nguồn giọng</span>
+                <div class="vp-chip-group" data-vpfilter="source">
+                    <button type="button" class="vp-fchip active" data-val="">Tất cả</button>
+                    <button type="button" class="vp-fchip" data-val="ready">Sẵn sàng</button>
+                    <button type="button" class="vp-fchip" data-val="new">Mới</button>
+                </div>
+            </div>
+            <div class="vp-filter-row">
+                <span class="vp-filter-label">Ngôn ngữ</span>
+                <div class="vp-chip-group" data-vpfilter="lang">
+                    <button type="button" class="vp-fchip active" data-val="">Tất cả</button>
+                    <button type="button" class="vp-fchip" data-val="vi">Tiếng Việt</button>
+                    <button type="button" class="vp-fchip" data-val="en">Tiếng Anh</button>
+                </div>
+            </div>
+            <div class="vp-filter-row">
+                <span class="vp-filter-label">Giới tính</span>
+                <div class="vp-chip-group" data-vpfilter="gender">
+                    <button type="button" class="vp-fchip active" data-val="">Tất cả</button>
+                    <button type="button" class="vp-fchip" data-val="male">Nam</button>
+                    <button type="button" class="vp-fchip" data-val="female">Nữ</button>
+                </div>
+            </div>
+            <div class="vp-filter-row">
+                <span class="vp-filter-label">Vùng miền</span>
+                <div class="vp-chip-group" data-vpfilter="region">
+                    <button type="button" class="vp-fchip active" data-val="">Tất cả</button>
+                    <button type="button" class="vp-fchip" data-val="north">Miền Bắc</button>
+                    <button type="button" class="vp-fchip" data-val="south">Miền Nam</button>
+                    <button type="button" class="vp-fchip" data-val="central">Miền Trung</button>
+                </div>
+            </div>
+            <div class="vp-filter-row" style="align-items:flex-start;">
+                <span class="vp-filter-label" style="padding-top:6px;">Tag</span>
+                <div style="flex:1;">
+                    <input id="vpTagSearchInput" type="text" placeholder="Tìm tag..." style="width:100%; margin-bottom:8px; padding:6px 10px; font-size:0.82rem;">
+                    <div id="vpTagChips" class="vp-chip-group"></div>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+                <button id="vpResetFiltersBtn" type="button" class="conv-link-btn" style="font-size:0.8rem;">Đặt lại bộ lọc</button>
+                <button id="vpApplyFiltersBtn" type="button" class="btn-purple btn-sm">Xem 0 giọng</button>
+            </div>
+        </div>
+
+        <div id="vpStatus" class="status info" style="margin-bottom:8px;"></div>
+        <audio id="vpPreviewAudio" style="display:none;"></audio>
+
+        <!-- Danh sách giọng -->
+        <div id="vpList" class="vp-list"></div>
+    </div>
+</div>
+</body>
+</html>

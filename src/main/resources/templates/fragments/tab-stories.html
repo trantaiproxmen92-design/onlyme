@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<th:block th:fragment="tabStories">
+<section id="tab-stories" class="tab-panel">
+    <div class="page-header">
+        <div>
+            <h2 class="page-title">📚 Quản lý Truyện, Cào dữ liệu &amp; Xuất EPUB 3.0</h2>
+            <p class="page-sub">Lưu Oracle DB · Cào chương từ URL · Nhập EPUB ngoài (không lưu DB) để đọc &amp; nghe ngay</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input id="importEpubFile" type="file" accept=".epub,application/epub+zip" style="display:none;">
+            <button id="importEpubBtn" type="button" class="btn-success">📂 Thêm EPUB ngoài</button>
+            <button id="openNewStoryModalBtn" type="button" class="btn-primary">+ Thêm truyện mới</button>
+        </div>
+    </div>
+
+    <!-- HÀNG 1: Danh sách Truyện + Thông tin Truyện đang chọn -->
+    <div class="grid-story" style="margin-bottom:16px;">
+        <div class="card" style="margin-bottom:0;">
+            <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+                <label style="margin:0;">Danh sách Truyện</label>
+                <button id="refreshStoriesBtn" type="button" class="btn-secondary btn-sm">↻</button>
+            </div>
+            <div id="storyList" class="story-list" style="max-height:240px;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <div id="storyEmptyHint" style="color:var(--muted); padding:28px 0; text-align:center;">
+                Vui lòng chọn hoặc bấm <strong>+ Thêm truyện mới</strong> để bắt đầu cào chương &amp; xuất EPUB.
+            </div>
+            <div id="storyDetailArea" style="display:none;">
+                <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                    <div>
+                        <h3 id="detailStoryTitle" style="margin:0; font-size:1.18rem;"></h3>
+                        <div id="detailStoryMeta" style="font-size:0.83rem; color:var(--muted); margin-top:3px;"></div>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button id="openInReaderBtn" type="button" class="btn-success btn-sm">🎧 Đọc &amp; Nghe</button>
+                        <button id="deleteStoryBtn" type="button" class="btn-danger btn-sm">🗑 Xoá</button>
+                    </div>
+                </div>
+                <p id="detailStoryDesc" style="margin:0 0 12px; font-size:0.85rem; color:#cbd5e1;"></p>
+
+                <!-- Xuất EPUB 3.0 -->
+                <div id="epubExportBar" class="row" style="margin-bottom:0; padding:10px 12px; border-radius:10px; background:var(--panel); border:1px solid var(--border);">
+                    <span style="font-size:0.84rem; font-weight:600;">📖 Xuất EPUB 3.0:</span>
+                    <input id="epubFrom" type="number" min="1" placeholder="Từ chương" style="max-width:110px;">
+                    <input id="epubTo" type="number" min="1" placeholder="Đến chương" style="max-width:110px;">
+                    <button id="exportEpubBtn" type="button" class="btn-primary btn-sm" style="margin-left:auto;">⬇ Tải file .EPUB</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HÀNG 2: Khung Cào dữ liệu chương từ URL (Full ngang - luôn hiển thị) -->
+    <div id="scraperCard" class="card scraper-card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <span style="font-weight:700; color:#fda4af; font-size:0.95rem;">🌐 Cào dữ liệu chương từ URL (Jsoup + giải mã encodedData)</span>
+            <label style="margin:0; font-size:0.82rem; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <input id="autoDetectContainer" type="checkbox" checked> Tự động nhận diện container
+            </label>
+        </div>
+        <div class="row" style="margin-bottom:0;">
+            <input id="scrapeUrlInput" type="text" placeholder="Dán URL chương truyện cần cào (https://...)" style="flex:2; min-width:240px;">
+            <select id="scrapeSelectorPreset" style="max-width:210px;">
+                <option value="">Tự động phát hiện</option>
+                <option value="#chapter-reading-content">#chapter-reading-content</option>
+                <option value=".reading-content">.reading-content</option>
+                <option value=".lst_content">.lst_content</option>
+                <option value="article">article</option>
+                <option value=".entry-content">.entry-content</option>
+            </select>
+            <input id="scrapeSelectorInput" type="text" placeholder="CSS Selector" style="max-width:170px; font-family:monospace;">
+            <button id="scrapeBtn" type="button" class="btn-scrape">⬇ Cào ngay</button>
+        </div>
+        <div id="scrapeResultBar" class="scrape-result-bar">
+            <div>
+                <span id="scrapeTagBadge" class="scrape-badge">auto</span>
+                <span id="scrapeStats" style="color:var(--muted); margin-left:8px;"></span>
+            </div>
+            <button id="copyToGeminiBtn" type="button" class="btn-secondary btn-sm">✨ Chép nội dung vào Gemini</button>
+        </div>
+    </div>
+
+    <!-- HÀNG 3: Form Thêm/Sửa Chương + Danh sách Chương / Đoạn Chat Gemini SONG SONG -->
+    <div id="storyWorkArea" class="grid-2" style="display:none; align-items:stretch;">
+        <div id="chapterEditorCard" class="card" style="margin-bottom:0; display:flex; flex-direction:column;">
+            <label id="chapterFormTitle" style="font-size:0.95rem; color:var(--accent);">➕ Thêm Chương Mới</label>
+            <input id="editChapterId" type="hidden">
+            <div class="row" style="margin-bottom:10px;">
+                <input id="chapterNumInput" type="number" min="1" placeholder="Số chương" style="max-width:110px; flex:0;">
+                <input id="chapterTitleInput" type="text" placeholder="Tiêu đề chương (vd: Chương 1: Khởi đầu mới)">
+            </div>
+            <textarea id="chapterContentInput" style="min-height:360px; flex:1;" placeholder="Nhập, dán hoặc bấm Cào để tự động lấy nội dung chương tại đây..."></textarea>
+            <div class="row" style="margin-bottom:0;">
+                <button id="saveChapterBtn" type="button" class="btn-primary">💾 Lưu chương vào DB</button>
+                <button id="cancelChapterEditBtn" type="button" class="btn-secondary" style="display:none;">Huỷ sửa</button>
+            </div>
+            <div id="storyStatus" class="status info"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:0; display:flex; flex-direction:column;">
+            <div class="sub-tabs">
+                <button type="button" class="sub-tab-btn active" data-subtab="chapters">📋 Danh sách Chương (<span id="detailChapterCount">0</span>)</button>
+                <button type="button" class="sub-tab-btn" data-subtab="gemini">✨ Đoạn Chat Gemini</button>
+            </div>
+
+            <div id="subpane-chapters" class="sub-pane active">
+                <div class="ch-table-wrap">
+                    <table class="ch-table">
+                        <thead>
+                            <tr>
+                                <th style="width:82px;">Chương</th>
+                                <th>Tiêu đề</th>
+                                <th style="width:85px;">Độ dài</th>
+                                <th style="width:128px; text-align:right;">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="chapterTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="subpane-gemini" class="sub-pane">
+                <div class="row" style="margin-bottom:8px;">
+                    <input id="geminiIframeUrl" type="text" value="https://gemini.google.com/u/0/app/2110dd571577fc21?pageId=none" placeholder="Dán URL đoạn chat Gemini..." style="font-family:monospace; font-size:0.82rem;">
+                    <button id="reloadGeminiBtn" type="button" class="btn-secondary btn-sm" title="Tải lại">↻</button>
+                    <button id="openGeminiExtBtn" type="button" class="btn-secondary btn-sm" title="Mở tab mới">↗</button>
+                </div>
+                <iframe id="geminiFrame"
+                        src="https://gemini.google.com/u/0/app/2110dd571577fc21?pageId=none"
+                        style="width:100%; height:475px; border:1px solid var(--border); border-radius:10px; background:#0f172a;"
+                        allow="clipboard-write; clipboard-read; microphone; camera"></iframe>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- MODAL THÊM TRUYỆN MỚI -->
+<div id="newStoryModal" class="modal-backdrop">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3>📚 Thêm Truyện Mới (Oracle DB)</h3>
+            <button id="closeNewStoryModalBtn" type="button" class="btn-secondary btn-sm">✕</button>
+        </div>
+        <label>Tên truyện *</label>
+        <div class="row"><input id="storyTitleInput" type="text" placeholder="Nhập tên truyện..."></div>
+        <div class="grid-2">
+            <div>
+                <label>Tác giả</label>
+                <div class="row"><input id="storyAuthorInput" type="text" placeholder="Tên tác giả"></div>
+            </div>
+            <div>
+                <label>Thể loại</label>
+                <div class="row"><input id="storyGenreInput" type="text" placeholder="Tiên hiệp, Kiếm hiệp..."></div>
+            </div>
+        </div>
+        <label>Mô tả ngắn</label>
+        <textarea id="storyDescInput" style="min-height:85px;" placeholder="Giới thiệu nội dung truyện..."></textarea>
+        <div class="row" style="justify-content:flex-end; margin-bottom:0;">
+            <button id="cancelNewStoryBtn" type="button" class="btn-secondary">Đóng</button>
+            <button id="createStoryBtn" type="button" class="btn-primary">💾 Lưu truyện</button>
+        </div>
+    </div>
+</div>
+</th:block>
+</body>
+</html>

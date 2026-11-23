@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<th:block th:fragment="tabConv">
+<section id="tab-conv" class="tab-panel">
+    <div class="card" style="padding:20px 22px;">
+        <!-- NHÂN VẬT -->
+        <div class="conv-section-head">
+            <span class="conv-section-title">👥 NHÂN VẬT</span>
+            <button id="convAddCharBtn" type="button" class="conv-link-btn">+ Thêm nhân vật</button>
+        </div>
+        <p id="convCharEmptyHint" style="margin:0 0 18px; font-size:0.86rem; color:var(--muted);">
+            Thêm nhân vật (ví dụ "Người kể chuyện", "Phương", "Long") và gán giọng cho từng người.
+        </p>
+        <div id="convCharGrid" class="conv-char-grid" style="display:none;"></div>
+
+        <!-- PHÂN ĐOẠN -->
+        <div class="conv-section-head" style="margin-top:8px;">
+            <span class="conv-section-title">☰ PHÂN ĐOẠN</span>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button id="convGenAllBtn" type="button" class="conv-link-btn" style="display:none;">⚡ Tạo tất cả</button>
+                <button id="convStopAllBtn" type="button" class="btn-danger btn-sm" style="display:none;">■ Dừng</button>
+                <button id="convOpenPasteBtn" type="button" class="conv-link-btn">📋 Dán kịch bản</button>
+                <button id="convAddSegBtn" type="button" class="conv-link-btn">+ Thêm đoạn</button>
+            </div>
+        </div>
+
+        <div id="convSegEmptyBox" class="conv-empty-box">
+            Chưa có đoạn nào. Thêm đoạn đầu tiên để bắt đầu viết lời thoại.
+        </div>
+        <div id="convSegList" class="conv-seg-list"></div>
+        <div id="convStatus" class="status info" style="margin-bottom:12px;"></div>
+
+        <!-- THANH XUẤT TRUYỆN CUỐI TRANG -->
+        <div class="conv-footer-bar">
+            <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+                <span id="convFooterInfo" style="font-size:0.84rem; color:var(--muted);">ⓘ Chưa có đoạn nào được tạo</span>
+                <label style="margin:0; font-size:0.83rem; color:var(--muted); display:inline-flex; align-items:center; gap:8px;">
+                    Khoảng lặng
+                    <input id="convGapMs" type="range" min="0" max="1500" step="50" value="400" style="width:120px;">
+                    <strong id="convGapLabel" style="color:var(--text); min-width:48px;">400ms</strong>
+                </label>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button id="convPlayAllBtn" type="button" class="btn-secondary btn-sm" style="display:none;">▶ Nghe nối tiếp</button>
+                <button id="convExportBtn" type="button" class="btn-purple" disabled>⬇ Xuất truyện</button>
+            </div>
+        </div>
+        <audio id="convPreviewAudio" controls style="width:100%; margin-top:12px; display:none;"></audio>
+    </div>
+</section>
+
+<!-- MODAL DÁN CẢ KỊCH BẢN -->
+<div id="convPasteModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width:640px;">
+        <div class="modal-head">
+            <div>
+                <h3 style="margin:0;">Dán cả kịch bản</h3>
+                <p style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);">
+                    Mỗi dòng một lời thoại, viết theo dạng "Tên nhân vật: lời thoại". Dòng không có tên sẽ nối vào lời thoại phía trên.
+                </p>
+            </div>
+            <button id="convClosePasteModalBtn" type="button" class="btn-secondary btn-sm">✕</button>
+        </div>
+
+        <div class="conv-sample-box">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+                <span style="font-size:0.74rem; font-weight:700; letter-spacing:0.05em; color:var(--muted);">MẪU ĐỊNH DẠNG</span>
+                <button id="convUseSampleBtn" type="button" class="conv-link-btn" style="padding:2px 6px; font-size:0.8rem;">Dùng mẫu này</button>
+            </div>
+            <pre class="conv-sample-pre">Người kể chuyện: Chiều thứ Bảy, cả nhà đang yên tĩnh.
+Mẹ: Miếng bánh cuối cùng của mẹ đâu rồi?
+Tí: Con không biết đâu ạ!
+    Lúc đó con đang học bài mà!
+Bà nội: Ờ thì... bà nếm thử một miếng. [cười]</pre>
+            <ul class="conv-sample-bullets">
+                <li>Mỗi dòng bắt đầu bằng tên nhân vật, rồi dấu hai chấm.</li>
+                <li>Dòng không có tên sẽ nối vào lời thoại ngay phía trên.</li>
+                <li>Tên chưa có sẽ được tạo thành nhân vật mới và gán giọng tự động.</li>
+            </ul>
+        </div>
+
+        <textarea id="convPasteTextarea" style="min-height:170px; border-color:rgba(167, 139, 250, 0.6);" placeholder="Dán kịch bản vào đây..."></textarea>
+
+        <div id="convPastePreview" style="margin-bottom:14px; font-size:0.84rem; line-height:1.55;">
+            <div id="convPasteSummary" style="font-weight:700; color:#f8fafc;"></div>
+            <div id="convPasteNewChars" style="color:#a78bfa;"></div>
+            <div style="font-size:0.78rem; color:var(--muted);">Nhân vật mới được gán giọng tự động — bạn đổi lại được bất cứ lúc nào.</div>
+        </div>
+
+        <div class="row" style="justify-content:space-between; margin-bottom:0;">
+            <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; font-size:0.84rem;">
+                <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:500;">
+                    <input type="radio" name="convPasteMode" value="append" checked> Thêm vào cuối
+                </label>
+                <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:500;">
+                    <input type="radio" name="convPasteMode" value="replace"> Thay toàn bộ phân đoạn hiện có
+                </label>
+            </div>
+            <button id="convInsertScriptBtn" type="button" class="btn-purple">Chèn vào truyện</button>
+        </div>
+    </div>
+</div>
+</th:block>
+</body>
+</html>

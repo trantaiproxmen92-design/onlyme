@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<section th:fragment="tabVoices" id="tab-voices" class="tab-panel">
+    <div class="page-header">
+        <div>
+            <h2 class="page-title">🧬 Quản lý Giọng nói, Clone giọng &amp; Cache</h2>
+            <p class="page-sub">Giọng clone &amp; nhập từ JSON được lưu trực tiếp trong trình duyệt trên máy bạn (IndexedDB) — không mất khi server restart</p>
+        </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card" style="margin-bottom:0;">
+            <h3 style="margin:0 0 14px; font-size:1.05rem;">Clone giọng nói mới (từ file âm thanh)</h3>
+            <label for="cloneName">Tên giọng mới</label>
+            <div class="row"><input id="cloneName" type="text" maxlength="40" placeholder="Ví dụ: GiongCuaToi"></div>
+
+            <label for="cloneDesc">Mô tả ngắn (tuỳ chọn)</label>
+            <div class="row"><input id="cloneDesc" type="text" maxlength="80" placeholder="Ví dụ: Nam · Miền Bắc · Giọng ấm"></div>
+
+            <label for="cloneFile">File âm thanh mẫu (.wav, .mp3, .m4a, .ogg)</label>
+            <div class="row"><input id="cloneFile" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg"></div>
+            <label style="margin:0 0 10px; font-size:0.83rem; font-weight:500; color:#f0c964; display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+                <input id="cloneDenoiseChk" type="checkbox" checked> ✨ Tự động lọc tạp âm AI (denoiser.onnx 48 kHz) trước khi Clone
+            </label>
+            <p class="hint">Hỗ trợ mọi định dạng audio (dài 3–8 giây). Lưu xong dùng được ngay ở mọi tab và lưu riêng trên máy bạn.</p>
+
+            <button id="cloneBtn" type="button" class="btn-primary">🧬 Clone &amp; Lưu trên máy</button>
+            <div id="cloneStatus" class="status info"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <h3 style="margin:0 0 14px; font-size:1.05rem;">Giọng đã lưu trên máy bạn &amp; Nhập/Xuất JSON</h3>
+            <div class="row" style="margin-bottom:10px;">
+                <input id="importVoicesFile" type="file" accept=".json,application/json" style="display:none;">
+                <button id="importVoicesBtn" type="button" class="btn-success btn-sm">📥 Nhập user_voices_v3_turbo.json</button>
+                <button id="exportVoicesBtn" type="button" class="btn-secondary btn-sm">📤 Xuất JSON sao lưu</button>
+            </div>
+            <div id="savedVoiceList" class="line-list" style="margin-bottom:16px; max-height:170px;"></div>
+
+            <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+            <label>Cache âm thanh WAV trên trình duyệt (IndexedDB)</label>
+            <p id="cacheDetailText" class="hint" style="margin-top:0;">Đang kiểm tra dung lượng cache...</p>
+            <div class="row" style="margin-bottom:0;">
+                <button id="refreshCacheBtn" type="button" class="btn-secondary btn-sm">↻ Làm mới</button>
+                <button id="clearBrowserCacheBtn" type="button" class="btn-danger btn-sm">🗑 Xoá cache Audio trình duyệt</button>
+            </div>
+            <div id="cacheStatus" class="status info"></div>
+        </div>
+    </div>
+
+    <!-- CÔNG CỤ LỌC TẠP ÂM AI (denoiser.onnx 48kHz) -->
+    <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <div>
+                <h3 style="margin:0; font-size:1.05rem;">✨ Luyện Âm Tẩy Tạp — Lọc tạp âm AI 48 kHz (<code>denoiser.onnx</code>)</h3>
+                <p style="margin:3px 0 0; font-size:0.82rem; color:var(--muted);">Khử tiếng ồn nền, tiếng quạt, tiếng rè bằng AI offline 100% — nghe so sánh Trước / Sau và tải về bản sạch</p>
+            </div>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+            <input id="denoiseFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg" style="max-width:340px;">
+            <button id="denoiseRunBtn" type="button" class="btn-primary">✨ Lọc tạp âm AI</button>
+            <button id="denoiseDownloadBtn" type="button" class="btn-success" style="display:none;">⬇ Tải file sạch (48 kHz WAV)</button>
+        </div>
+        <div id="denoiseStatus" class="status info" style="margin-bottom:10px;"></div>
+        <div id="denoiseCompareBox" class="grid-2" style="display:none;">
+            <div>
+                <label style="font-size:0.8rem; color:var(--muted);">🔊 Âm thanh gốc (Trước khi lọc)</label>
+                <audio id="denoiseOrigAudio" controls style="width:100%;"></audio>
+            </div>
+            <div>
+                <label style="font-size:0.8rem; color:#34d399;">✨ Âm thanh sạch (Sau khi lọc AI)</label>
+                <audio id="denoiseCleanAudio" controls style="width:100%;"></audio>
+            </div>
+        </div>
+    </div>
+
+    <!-- KHO GIỌNG MẪU (VieOffine + 11Lab + Mimax + Vbee) -->
+    <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <div>
+                <h3 style="margin:0; font-size:1.05rem;">🌐 Kho giọng mẫu VieOffine · 11Lab · Mimax · Vbee (<span id="catalogCountBadge">0</span> giọng)</h3>
+                <p style="margin:3px 0 0; font-size:0.82rem; color:var(--muted);">Nghe thử mẫu âm thanh rồi bấm <strong>🧬 Clone giọng này</strong> để lọc tạp âm AI &amp; lưu thẳng vào máy bạn</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <input id="importCatalogFile" type="file" accept=".json,application/json" style="display:none;">
+                <button id="importCatalogBtn" type="button" class="btn-secondary btn-sm">📂 Nạp file catalog .json khác</button>
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:10px;">
+            <input id="catalogSearchInput" type="text" placeholder="🔍 Tìm tên giọng hoặc phong cách (vd: kể chuyện, review, ngọt ngào, 11lab, mimax...)" style="flex:2; min-width:200px;">
+            <select id="catalogProviderFilter" style="max-width:155px;">
+                <option value="">Tất cả nguồn</option>
+                <option value="vieoffine">☯ VieOffine</option>
+                <option value="11lab">🎙️ 11Lab</option>
+                <option value="mimax">🤖 Mimax</option>
+                <option value="vbee">🐝 Vbee</option>
+            </select>
+            <select id="catalogGenderFilter" style="max-width:135px;">
+                <option value="">Tất cả giới tính</option>
+                <option value="female">👩 Nữ</option>
+                <option value="male">👨 Nam</option>
+            </select>
+            <select id="catalogRegionFilter" style="max-width:155px;">
+                <option value="">Tất cả vùng miền</option>
+                <option value="north">Miền Bắc</option>
+                <option value="south">Miền Nam</option>
+                <option value="central">Miền Trung</option>
+            </select>
+        </div>
+
+        <div id="catalogStatus" class="status info" style="margin-bottom:10px;"></div>
+        <audio id="catalogPreviewAudio" controls style="width:100%; margin-bottom:10px; display:none;"></audio>
+
+        <div class="ch-table-wrap" style="max-height:420px;">
+            <table class="ch-table">
+                <thead>
+                    <tr>
+                        <th style="width:190px;">Tên giọng</th>
+                        <th style="width:115px;">Phân loại</th>
+                        <th>Mô tả phong cách</th>
+                        <th style="width:205px; text-align:right;">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="catalogTableBody"></tbody>
+            </table>
+        </div>
+        <div style="text-align:center; margin-top:10px;">
+            <button id="catalogLoadMoreBtn" type="button" class="btn-secondary btn-sm" style="display:none;">Xem thêm giọng...</button>
+        </div>
+    </div>
+</section>
+</body>
+</html>

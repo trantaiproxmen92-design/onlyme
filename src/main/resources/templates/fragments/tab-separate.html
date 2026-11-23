@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<section th:fragment="tabSeparate" id="tab-separate" class="tab-panel">
+    <div class="page-header">
+        <div>
+            <h2 class="page-title">✂️ Tách Giọng Nói AI · Ly Thanh Thuật</h2>
+            <p class="page-sub">Tách riêng <strong>🎤 Giọng nói sạch</strong> và <strong>🎵 Nhạc nền / Tạp âm</strong> từ file Audio hoặc Video (48 kHz ONNX, 100% Offline)</p>
+        </div>
+    </div>
+
+    <!-- CARD 1: UPLOAD AUDIO / VIDEO & CẤU HÌNH TÁCH -->
+    <div class="card">
+        <div id="sepDropZone" class="srt-dropzone">
+            <div>
+                <div style="font-weight:700; font-size:0.96rem;">🎵 Kéo thả hoặc bấm chọn file Âm thanh / Video cần tách giọng</div>
+                <div id="sepFileMeta" style="font-size:0.82rem; color:var(--muted); margin-top:4px;">
+                    Hỗ trợ .mp3, .wav, .m4a, .ogg, .flac, .mp4, .webm, .mov · Tự động trích xuất âm thanh 48 kHz
+                </div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <input id="sepFileInput" type="file" accept="audio/*,video/*" style="display:none;">
+                <button id="sepPickFileBtn" type="button" class="btn-secondary btn-sm">📁 Chọn Audio / Video</button>
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:10px;">
+            <label style="margin:0; font-size:0.84rem; display:inline-flex; align-items:center; gap:8px;">
+                Chế độ tách AI:
+                <select id="sepPassesSelect" style="min-width:210px; padding:6px 10px;">
+                    <option value="1" selected>⚡ Tiêu chuẩn (1 lượt AI — tự nhiên, nhanh)</option>
+                    <option value="2">🔥 Tách sâu (2 lượt AI — sạch nhạc nền hơn)</option>
+                </select>
+            </label>
+            <div style="margin-left:auto; display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="sepStartBtn" type="button" class="btn-primary">✂️ Bắt đầu tách giọng nói</button>
+            </div>
+        </div>
+
+        <div id="sepOrigWrap" style="display:none; margin-bottom:10px;">
+            <label style="font-size:0.8rem; color:var(--muted);">🔊 Âm thanh gốc đã nạp:</label>
+            <audio id="sepOrigAudio" controls style="width:100%;"></audio>
+        </div>
+        <div id="sepStatus" class="status info"></div>
+    </div>
+
+    <!-- CARD 2: KẾT QUẢ 2 TRACK ĐÃ TÁCH (GIỌNG NÓI + NHẠC NỀN) -->
+    <div id="sepResultCard" class="card" style="display:none; border-color:rgba(45, 212, 191, 0.42);">
+        <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+            <div>
+                <h3 style="margin:0; font-size:1.06rem; color:#5eead4;">✨ Kết quả tách 2 kênh độc lập (48 kHz WAV)</h3>
+                <div id="sepResultMeta" style="font-size:0.82rem; color:var(--muted); margin-top:3px;"></div>
+            </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+            <!-- Track 1: Giọng nói sạch -->
+            <div style="padding:14px; border-radius:12px; background:rgba(8, 24, 24, 0.78); border:1px solid rgba(45, 212, 191, 0.35);">
+                <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                    <strong style="color:#5eead4;">🎤 Giọng nói sạch (Vocals)</strong>
+                    <button id="sepDownloadVocalsBtn" type="button" class="btn-success btn-sm">⬇ Tải Vocals (.wav)</button>
+                </div>
+                <canvas id="sepVocalsCanvas" height="58" style="width:100%; display:block; border-radius:8px; margin-bottom:8px; background:#071316;"></canvas>
+                <audio id="sepVocalsAudio" controls style="width:100%; margin-bottom:10px;"></audio>
+                <button id="sepCloneFromVocalBtn" type="button" class="btn-primary btn-sm" style="width:100%;">🧬 Clone giọng nói ngay từ bản tách này</button>
+            </div>
+
+            <!-- Track 2: Nhạc nền / Tạp âm -->
+            <div style="padding:14px; border-radius:12px; background:rgba(24, 19, 8, 0.72); border:1px solid rgba(212, 175, 55, 0.35);">
+                <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                    <strong style="color:#f5d061;">🎵 Nhạc nền / Tạp âm (Background)</strong>
+                    <button id="sepDownloadBgBtn" type="button" class="btn-secondary btn-sm">⬇ Tải Nhạc nền (.wav)</button>
+                </div>
+                <canvas id="sepBgCanvas" height="58" style="width:100%; display:block; border-radius:8px; margin-bottom:8px; background:#141007;"></canvas>
+                <audio id="sepBgAudio" controls style="width:100%; margin-bottom:10px;"></audio>
+                <div style="font-size:0.78rem; color:var(--muted);">Dùng làm nhạc nền tách lời hoặc ghép lại với giọng lồng tiếng mới.</div>
+            </div>
+        </div>
+
+        <!-- BỘ PHỐI TRỘN NHANH (REMIX BALANCE) -->
+        <div style="padding:14px; border-radius:12px; background:var(--panel); border:1px solid var(--border);">
+            <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+                <strong style="font-size:0.9rem; color:#f0c964;">🎚️ Phối trộn lại tỷ lệ Giọng nói / Nhạc nền</strong>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button id="sepRemixPreviewBtn" type="button" class="btn-secondary btn-sm">▶ Tạo &amp; Nghe bản phối</button>
+                    <button id="sepRemixDownloadBtn" type="button" class="btn-primary btn-sm" style="display:none;">⬇ Tải bản phối (.wav)</button>
+                </div>
+            </div>
+            <div class="row" style="margin-bottom:8px;">
+                <label style="margin:0; font-size:0.83rem; display:inline-flex; align-items:center; gap:8px;">
+                    🎤 Giọng nói: <strong id="sepMixVocLabel">100%</strong>
+                    <input id="sepMixVocRange" type="range" min="0" max="1.5" step="0.05" value="1" style="width:130px;">
+                </label>
+                <label style="margin:0; font-size:0.83rem; display:inline-flex; align-items:center; gap:8px; margin-left:14px;">
+                    🎵 Nhạc nền: <strong id="sepMixBgLabel">20%</strong>
+                    <input id="sepMixBgRange" type="range" min="0" max="1.5" step="0.05" value="0.2" style="width:130px;">
+                </label>
+            </div>
+            <audio id="sepRemixAudio" controls style="width:100%; display:none;"></audio>
+        </div>
+    </div>
+</section>
+</body>
+</html>

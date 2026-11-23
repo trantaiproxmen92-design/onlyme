@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<div th:fragment="fxBar" id="fxPanel" class="fx-panel">
+    <div class="fx-group">
+        <span class="fx-title">Cảm xúc giọng AI:</span>
+        <button type="button" class="fx-chip emo" data-insert="[cười]">😄 [cười]</button>
+        <button type="button" class="fx-chip emo" data-insert="[thở dài]">😮‍💨 [thở dài]</button>
+        <button type="button" class="fx-chip emo" data-insert="[hắng giọng]">🗣️ [hắng giọng]</button>
+    </div>
+    <div class="fx-group" id="sfxGroup">
+        <span class="fx-title">Hiệu ứng âm thanh (▶ nghe thử):</span>
+        <span class="fx-chip sfx" style="display:inline-flex; align-items:center; gap:5px; padding:2px 6px 2px 9px;">
+            <span id="fxPauseInsert" style="cursor:pointer;" title="Bấm để chèn thẻ nghỉ [1-10] giây vào vị trí con trỏ">⏱ Nghỉ <strong id="fxPauseTagLabel">[1]</strong></span>
+            <select id="fxPauseSec" title="Chọn số giây nghỉ (1 đến 10 giây)" style="min-width:52px; padding:2px 4px; font-size:0.75rem; border-radius:6px;">
+                <option value="1" selected>1s</option>
+                <option value="2">2s</option>
+                <option value="3">3s</option>
+                <option value="4">4s</option>
+                <option value="5">5s</option>
+                <option value="6">6s</option>
+                <option value="7">7s</option>
+                <option value="8">8s</option>
+                <option value="9">9s</option>
+                <option value="10">10s</option>
+            </select>
+        </span>
+    </div>
+</div>
+</body>
+</html>

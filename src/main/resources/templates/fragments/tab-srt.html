@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<section th:fragment="tabSrt" id="tab-srt" class="tab-panel">
+    <div class="page-header">
+        <div>
+            <h2 class="page-title">🎬 Lồng tiếng phụ đề SRT &amp; Ghép vào Video</h2>
+            <p class="page-sub">Tải lên file <code>.srt</code> + video · Chọn giọng đọc TTS · Xuất file WAV 48 kHz hoặc xuất thẳng video đã lồng giọng</p>
+        </div>
+    </div>
+
+    <!-- CARD 1: UPLOAD SRT + UPLOAD VIDEO + CẤU HÌNH ĐỒNG BỘ -->
+    <div class="card">
+        <div class="grid-2" style="margin-bottom:14px;">
+            <div id="srtDropZone" class="srt-dropzone" style="margin-bottom:0;">
+                <div>
+                    <div style="font-weight:700; font-size:0.94rem;">📂 1. Tải lên phụ đề <code>.srt</code></div>
+                    <div id="srtFileMeta" style="font-size:0.8rem; color:var(--muted); margin-top:4px;">
+                        Kéo thả hoặc bấm chọn file .srt (UTF-8)
+                    </div>
+                </div>
+                <div>
+                    <input id="srtFileInput" type="file" accept=".srt,text/plain" style="display:none;">
+                    <button id="srtPickFileBtn" type="button" class="btn-secondary btn-sm">📁 Chọn .SRT</button>
+                </div>
+            </div>
+
+            <div id="srtVideoDropZone" class="srt-dropzone" style="margin-bottom:0; border-color:rgba(16, 185, 129, 0.4);">
+                <div>
+                    <div style="font-weight:700; font-size:0.94rem;">🎞️ 2. Tải lên Video cần lồng tiếng</div>
+                    <div id="srtVideoName" style="font-size:0.8rem; color:var(--muted); margin-top:4px;">
+                        Hỗ trợ .mp4, .webm, .mov (xử lý trực tiếp trên máy bạn)
+                    </div>
+                </div>
+                <div>
+                    <input id="srtVideoFileInput" type="file" accept="video/*" style="display:none;">
+                    <button id="srtPickVideoBtn" type="button" class="btn-success btn-sm">📹 Chọn Video</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:10px;">
+            <div>
+                <label for="srtVoiceSelect">Giọng đọc phụ đề (TTS) &amp; Cảm xúc giọng</label>
+                <div class="row" style="margin-bottom:0;">
+                    <select id="srtVoiceSelect" style="display:none;"><option value="">Đang tải danh sách giọng...</option></select>
+                    <button id="srtVoicePickerBtn" type="button" class="vp-trigger-btn" data-vp-target="srtVoiceSelect">
+                        <span class="vp-trigger-left"><span>🎙️ Chọn giọng đọc...</span></span>
+                        <span style="color:var(--muted);">▾</span>
+                    </button>
+                    <select id="srtStyleSelect" class="voice-style-select" style="max-width:215px;" title="Cảm xúc giọng đọc">
+                        <option value="tu_nhien" selected>🙂 Tự nhiên</option>
+                        <option value="doc_truyen">📖 Kể chuyện / Truyền cảm</option>
+                        <option value="tin_tuc">📰 Tin tức / Trang trọng</option>
+                        <option value="vui_ve">😄 Vui vẻ / Hào hứng</option>
+                        <option value="buon_cham">😔 Trầm lắng / Sâu lắng</option>
+                        <option value="kich_tinh">🔥 Kịch tính / Mạnh mẽ</option>
+                        <option value="thi_tham">🤫 Dịu nhẹ / Êm ái</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label for="srtSyncMode">Chế độ khớp mốc thời gian Video</label>
+                <div class="row" style="margin-bottom:0;">
+                    <select id="srtSyncMode">
+                        <option value="fit_slot" selected>🎯 Tự co tốc độ khớp khe SRT (Khuyên dùng cho video)</option>
+                        <option value="push_next">➡️ Giữ tốc độ 1.0x — tự đẩy nối tiếp tránh đè tiếng</option>
+                        <option value="exact_start">📍 Đặt đúng mốc bắt đầu (không dịch chuyển câu sau)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:12px;">
+            <label style="margin:0; font-size:0.83rem; display:inline-flex; align-items:center; gap:6px;">
+                Tốc độ co tối đa:
+                <select id="srtMaxSpeed" style="min-width:92px; padding:6px 10px;">
+                    <option value="1.25">1.25x</option>
+                    <option value="1.4" selected>1.40x</option>
+                    <option value="1.6">1.60x</option>
+                    <option value="2.0">2.00x</option>
+                </select>
+            </label>
+            <label style="margin:0; font-size:0.83rem; display:inline-flex; align-items:center; gap:6px;">
+                Dịch mốc toàn bộ (ms):
+                <input id="srtOffsetMs" type="number" value="0" step="50" style="max-width:105px; min-width:80px; padding:6px 10px;">
+            </label>
+            <div style="margin-left:auto; display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="srtStopBtn" type="button" class="btn-danger" style="display:none;">■ Dừng</button>
+                <button id="srtStartBtn" type="button" class="btn-primary">▶ Tạo lồng tiếng SRT</button>
+            </div>
+        </div>
+
+        <div id="srtProgressWrap" class="srt-progress-wrap">
+            <div id="srtProgressFill" class="srt-progress-fill"></div>
+        </div>
+        <div id="srtStatus" class="status info"></div>
+    </div>
+
+    <!-- CARD 2: BẢN GHÉP WAV TIMELINE -->
+    <div id="srtMasterCard" class="card srt-master-card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <div>
+                <h3 style="margin:0; font-size:1.02rem; color:#86efac;">🎧 File âm thanh WAV đã khớp timeline (48 kHz)</h3>
+                <div id="srtMasterSummary" style="font-size:0.82rem; color:var(--muted); margin-top:3px;"></div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="srtRebuildBtn" type="button" class="btn-secondary btn-sm" title="Ghép lại khi đổi chế độ đồng bộ hoặc offset">↻ Ghép lại timeline</button>
+                <button id="srtDownloadAllBtn" type="button" class="btn-success btn-sm">⬇ Tải WAV 48 kHz</button>
+            </div>
+        </div>
+        <audio id="srtMasterAudio" controls style="width:100%;"></audio>
+    </div>
+
+    <!-- CARD 3: VIDEO PREVIEW & LỒNG GIỌNG WAV VÀO VIDEO ĐÃ UPLOAD -->
+    <div id="srtVideoCard" class="card" style="display:none; border-color:rgba(56, 189, 248, 0.35);">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <div>
+                <h3 style="margin:0; font-size:1.02rem; color:#7dd3fc;">🎬 Video đã tải lên &amp; Lồng giọng WAV</h3>
+                <div id="srtVideoInfo" style="font-size:0.82rem; color:var(--muted); margin-top:3px;"></div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="srtCancelExportBtn" type="button" class="btn-danger btn-sm" style="display:none;">■ Huỷ xuất</button>
+                <button id="srtExportVideoBtn" type="button" class="btn-primary btn-sm">🎬 Lồng WAV vào Video &amp; Xuất file</button>
+                <button id="srtDownloadVideoBtn" type="button" class="btn-success btn-sm" style="display:none;">⬇ Tải lại Video đã lồng tiếng</button>
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:10px; padding:10px 12px; border-radius:10px; background:var(--panel); border:1px solid var(--border);">
+            <label style="margin:0; font-size:0.82rem; display:inline-flex; align-items:center; gap:8px;">
+                Âm lượng video gốc: <strong id="srtOrigVolLabel">0%</strong>
+                <input id="srtVideoVol" type="range" min="0" max="1" step="0.05" value="0" style="width:105px;">
+            </label>
+            <label style="margin:0; font-size:0.82rem; display:inline-flex; align-items:center; gap:8px; margin-left:8px;">
+                Âm lượng giọng lồng tiếng: <strong id="srtDubVolLabel">100%</strong>
+                <input id="srtDubVol" type="range" min="0.2" max="1.5" step="0.05" value="1" style="width:105px;">
+            </label>
+            <label style="margin:0; font-size:0.82rem; display:inline-flex; align-items:center; gap:6px; margin-left:auto; cursor:pointer; color:#f0c964;">
+                <input id="srtShowSubOverlay" type="checkbox" checked> 🔤 Hiện phụ đề trên video
+            </label>
+        </div>
+
+        <div id="srtExportProgressWrap" class="srt-progress-wrap">
+            <div id="srtExportProgressFill" class="srt-progress-fill"></div>
+        </div>
+        <div id="srtExportStatus" class="status info" style="margin-bottom:10px;"></div>
+
+        <div class="srt-video-stage">
+            <video id="srtPreviewVideo" controls></video>
+            <div id="srtVideoSubOverlay" class="srt-sub-overlay"></div>
+        </div>
+
+        <!-- MULTI-TRACK VISUAL TIMELINE EDITOR (V1 Video + A1 Audio + T TS1) -->
+        <div id="srtTimelineEditor" class="tl-editor">
+            <div class="tl-toolbar">
+                <div>
+                    <strong style="font-size:0.9rem; color:#f5d061;">Timeline</strong>
+                    <span style="font-size:0.75rem; color:var(--muted); margin-left:8px;">Kéo thả khối chữ để căn mốc · Kéo 2 mép để co giãn · Bấm thước để tua video</span>
+                </div>
+                <div class="tl-toolbar-btns">
+                    <button id="tlUndoBtn" type="button" class="tl-tbtn" disabled title="Hoàn tác">↶ Undo</button>
+                    <button id="tlRedoBtn" type="button" class="tl-tbtn" disabled title="Làm lại">↷ Redo</button>
+                    <button id="tlSplitBtn" type="button" class="tl-tbtn" disabled title="Cắt đôi câu đang chọn tại vị trí thanh phát">✂ Split</button>
+                    <button id="tlDeleteBtn" type="button" class="tl-tbtn" disabled title="Xoá câu đang chọn">🗑 Delete</button>
+                    <button id="tlAddCueBtn" type="button" class="tl-tbtn" title="Thêm câu mới tại vị trí thanh phát">+ Thêm câu</button>
+                    <label style="margin:0 0 0 6px; font-size:0.76rem; color:var(--muted); display:inline-flex; align-items:center; gap:5px;">
+                        Zoom
+                        <input id="tlZoomRange" type="range" min="40" max="200" step="10" value="90" style="width:78px;">
+                    </label>
+                </div>
+            </div>
+
+            <div class="tl-body">
+                <div class="tl-labels">
+                    <div id="tlPlayheadTime" class="tl-label-ruler">0:00.0</div>
+                    <div class="tl-label-row tl-label-video"><span>▶ V1 Video</span></div>
+                    <div class="tl-label-row tl-label-audio"><span>♫ A1 Audio</span></div>
+                    <div class="tl-label-row tl-label-tts"><span>T TS1</span></div>
+                </div>
+                <div id="tlScroll" class="tl-scroll">
+                    <div id="tlTracks" class="tl-tracks">
+                        <div id="tlRuler" class="tl-ruler"></div>
+                        <div id="tlLaneVideo" class="tl-lane tl-lane-video">
+                            <canvas id="tlVideoCanvas" height="54" style="display:block;"></canvas>
+                        </div>
+                        <div id="tlLaneAudio" class="tl-lane tl-lane-audio">
+                            <canvas id="tlAudioCanvas" height="52" style="display:block;"></canvas>
+                        </div>
+                        <div id="tlLaneTts" class="tl-lane tl-lane-tts"></div>
+                        <div id="tlPlayhead" class="tl-playhead" style="left:0px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thanh sửa nhanh câu đang chọn trên Timeline -->
+            <div id="tlEditBar" class="tl-edit-bar" style="display:none;">
+                <span id="tlSelBadge" style="font-size:0.78rem; font-weight:700; color:#f0c964;">#1</span>
+                <input id="tlSelStart" type="text" class="srt-time-input" title="Mốc bắt đầu">
+                <span style="color:var(--muted);">→</span>
+                <input id="tlSelEnd" type="text" class="srt-time-input" title="Mốc kết thúc">
+                <input id="tlSelText" type="text" style="flex:1; min-width:200px; padding:5px 9px; font-size:0.84rem;" placeholder="Sửa lời thoại...">
+                <button id="tlSelRegenBtn" type="button" class="btn-primary btn-sm">↻ Tạo lại giọng câu này</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CARD 4: DANH SÁCH TIMELINE CUE & MÃ NGUỒN SRT -->
+    <div class="card">
+        <div class="sub-tabs" style="align-items:center;">
+            <button type="button" class="srt-subtab-btn sub-tab-btn active" data-srttab="table">📋 Bảng Timeline (<span id="srtCueCount">3</span> câu)</button>
+            <button type="button" class="srt-subtab-btn sub-tab-btn" data-srttab="raw">📝 Mã nguồn SRT</button>
+            <button id="srtDownloadSrtBtn" type="button" class="btn-secondary btn-sm" style="margin-left:auto;" title="Tải file .srt sau khi chỉnh sửa mốc thời gian / nội dung">⬇ Tải .SRT đã sửa</button>
+        </div>
+
+        <div id="srtpane-table" class="srt-subpane sub-pane active">
+            <div class="ch-table-wrap" style="max-height:420px;">
+                <table class="ch-table">
+                    <thead>
+                        <tr>
+                            <th style="width:44px;">#</th>
+                            <th style="width:230px;">Mốc thời gian (Sửa trực tiếp)</th>
+                            <th>Nội dung phụ đề (bấm để sửa)</th>
+                            <th style="width:148px;">Audio / Khớp mốc</th>
+                            <th style="width:84px; text-align:right;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="srtCueTableBody"></tbody>
+                </table>
+            </div>
+            <audio id="srtCueAudio" style="display:none;"></audio>
+        </div>
+
+        <div id="srtpane-raw" class="srt-subpane sub-pane">
+            <textarea id="srtInput" style="min-height:280px; font-family:monospace; font-size:0.86rem;">1
+00:00:00,500 --> 00:00:03,200
+Xin chào các bạn đã đến với video hôm nay.
+
+2
+00:00:03,800 --> 00:00:07,000
+Đây là tính năng lồng tiếng tự động theo mốc thời gian phụ đề SRT.
+
+3
+00:00:07,600 --> 00:00:10,500
+Toàn bộ quá trình chạy hoàn toàn offline bằng Java 17.</textarea>
+        </div>
+    </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vieoffine-tts-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vieoffine-tts
+  labels:
+    app: vieoffine-tts
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vieoffine-tts
+  template:
+    metadata:
+      labels:
+        app: vieoffine-tts
+    spec:
+      containers:
+        - name: vieoffine-tts
+          # Đổi thành image registry nội bộ OpenShift hoặc Docker registry của bạn
+          image: vieoffine-tts:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: VIEOFFINE_ORT_THREADS
+              value: "4"
+            - name: JAVA_OPTS
+              value: "-Xms256m -Xmx512m -XX:+UseG1GC"
+          resources:
+            requests:
+              cpu: "1000m"
+              memory: "2Gi"
+            limits:
+              cpu: "4000m"
+              memory: "4Gi"
+          volumeMounts:
+            - name: voices-data
+              mountPath: /app/data
+          readinessProbe:
+            httpGet:
+              path: /tthc-tts/api/health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /tthc-tts/api/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+      volumes:
+        - name: voices-data
+          persistentVolumeClaim:
+            claimName: vieoffine-tts-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vieoffine-tts
+  labels:
+    app: vieoffine-tts
+spec:
+  selector:
+    app: vieoffine-tts
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: vieoffine-tts
+  annotations:
+    # Tăng timeout HAProxy lên 180s cho các đoạn tổng hợp giọng hoặc clone dài
+    haproxy.router.openshift.io/timeout: 180s
+spec:
+  path: /tthc-tts
+  to:
+    kind: Service
+    name: vieoffine-tts
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

@@ -1,0 +1,21 @@
+# Build outputs
+target/
+*.war
+*.war.original
+*.jar
+
+# Offline packages & container tarballs
+apks/
+*.tar
+
+# Local secret overrides
+application-local.properties
+.env
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

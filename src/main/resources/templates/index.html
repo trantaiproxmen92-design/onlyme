@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VieOffine TTS Studio — Java 17 Standalone</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script th:src="@{/js/pako.min.js}"></script>
+    <script th:src="@{/js/reading-page.js}"></script>
+</head>
+<body>
+<div class="app-shell">
+    <!-- Sidebar -->
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+    <!-- Main workspace -->
+    <main class="main-area">
+        <div th:replace="~{fragments/xianxia-banner :: xianxiaBanner}"></div>
+        <div th:replace="~{fragments/fx-bar :: fxBar}"></div>
+        <div th:replace="~{fragments/tab-tts :: tabTts}"></div>
+        <div th:replace="~{fragments/tab-conv :: tabConv}"></div>
+        <div th:replace="~{fragments/tab-srt :: tabSrt}"></div>
+        <div th:replace="~{fragments/tab-stories :: tabStories}"></div>
+        <div th:replace="~{fragments/tab-reader :: tabReader}"></div>
+        <div th:replace="~{fragments/tab-separate :: tabSeparate}"></div>
+        <div th:replace="~{fragments/tab-stt :: tabStt}"></div>
+        <div th:replace="~{fragments/tab-voices :: tabVoices}"></div>
+        <div th:replace="~{fragments/xianxia-footer :: xianxiaFooter}"></div>
+    </main>
+</div>
+
+<div th:replace="~{fragments/voice-picker-modal :: voicePickerModal}"></div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

@@ -1,0 +1,652 @@
+package com.vieoffine.standalone.controller;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vieoffine.standalone.engine.AudioProcessor;
+import com.vieoffine.standalone.engine.DenoiserOnnxEngine;
+import com.vieoffine.standalone.engine.OpusMtOnnxEngine;
+import com.vieoffine.standalone.engine.PiperOnnxEngine;
+import com.vieoffine.standalone.engine.SoundEffectSynthesizer;
+import com.vieoffine.standalone.engine.SoundTextAsrEngine;
+import com.vieoffine.standalone.engine.UserVoicesRepository;
+import com.vieoffine.standalone.engine.VieOffineOnnxEngine;
+import com.vieoffine.standalone.engine.WavEncoder;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api")
+public class TtsController {
+
+    public record CustomVoicePayload(
+            float[] speaker_emb,
+            long[][] codes
+    ) {}
+
+    public record TtsRequest(
+            String text,
+            String voice,
+            Double temperature,
+            String style,
+            CustomVoicePayload customVoice
+    ) {}
+
+    public record VoiceItem(
+            String id,
+            String name,
+            String description,
+            String gender,
+            boolean isSaved,
+            Integer featured,
+            String engine
+    ) {}
+
+    private final UserVoicesRepository voicesRepository;
+    private final VieOffineOnnxEngine engine;
+    private final PiperOnnxEngine piperEngine;
+    private final DenoiserOnnxEngine denoiserEngine;
+    private final SoundTextAsrEngine soundTextEngine;
+    private final OpusMtOnnxEngine opusMtEngine;
+    private final ObjectMapper objectMapper;
+    private final HttpClient sampleHttpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+
+    public TtsController(
+            UserVoicesRepository voicesRepository,
+            VieOffineOnnxEngine engine,
+            PiperOnnxEngine piperEngine,
+            DenoiserOnnxEngine denoiserEngine,
+            SoundTextAsrEngine soundTextEngine,
+            OpusMtOnnxEngine opusMtEngine,
+            ObjectMapper objectMapper
+    ) {
+        this.voicesRepository = voicesRepository;
+        this.engine = engine;
+        this.piperEngine = piperEngine;
+        this.denoiserEngine = denoiserEngine;
+        this.soundTextEngine = soundTextEngine;
+        this.opusMtEngine = opusMtEngine;
+        this.objectMapper = objectMapper;
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<?> handleMaxUpload(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(Map.of("error", "File âm thanh giải mã vượt quá giới hạn tối đa 300 MB. Hãy cắt ngắn bớt video/audio rồi thử lại."));
+    }
+
+    @GetMapping("/health")
+    public Map<String, Object> health() {
+        return Map.of(
+                "status", "ok",
+                "voicesFile", voicesRepository.resolveVoicesPath().toString(),
+                "vieoffineVoiceCount", voicesRepository.listSummaries().size(),
+                "piperVoiceCount", piperEngine.listVoices().size(),
+                "denoiserAvailable", denoiserEngine.isAvailable(),
+                "engine", engine.info()
+        );
+    }
+
+    @GetMapping("/sfx")
+    public List<SoundEffectSynthesizer.SfxMeta> listSfx() {
+        return SoundEffectSynthesizer.catalog();
+    }
+
+    @GetMapping("/sfx/preview")
+    public ResponseEntity<?> previewSfx(@RequestParam("tag") String tag) {
+        try {
+            float[] pcm = SoundEffectSynthesizer.synthesize(tag);
+            byte[] wav = WavEncoder.encodePcm16(pcm, SoundEffectSynthesizer.SAMPLE_RATE);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("audio/wav"))
+                    .body(wav);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/voices")
+    public List<VoiceItem> listVoices() {
+        List<VoiceItem> items = new ArrayList<>();
+        for (UserVoicesRepository.VoiceSummary v : voicesRepository.listSummaries()) {
+            items.add(new VoiceItem(v.id(), v.id(), v.description(), v.gender(), v.isSaved(), v.featured(), "vieoffine"));
+        }
+        for (PiperOnnxEngine.PiperVoiceInfo p : piperEngine.listVoices()) {
+            items.add(new VoiceItem(p.id(), p.displayName(), p.description(), "", false, null, "piper"));
+        }
+        return items;
+    }
+
+    @PostMapping("/voices/reload")
+    public Map<String, Object> reloadVoices() {
+        voicesRepository.reload();
+        piperEngine.reload();
+        List<VoiceItem> all = listVoices();
+        return Map.of("count", all.size(), "voices", all);
+    }
+
+    @GetMapping("/voices/catalog")
+    public ResponseEntity<?> getVoiceCatalog() {
+        try {
+            List<Map<String, Object>> merged = new ArrayList<>();
+            loadCatalogResource("voice-catalog-v4.json", "vieoffine", merged);
+            loadCatalogResource("voice-catalog-11lab.json", "11lab", merged);
+            loadCatalogResource("voice-catalog-mimax.json", "mimax", merged);
+            loadCatalogResource("voice-catalog-Vbee.json", "vbee", merged);
+            return ResponseEntity.ok(merged);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Không đọc được danh mục giọng mẫu: " + e.getMessage()));
+        }
+    }
+
+    private void loadCatalogResource(String filename, String providerKey, List<Map<String, Object>> out) {
+        try {
+            ClassPathResource res = new ClassPathResource(filename);
+            if (!res.exists()) return;
+            JsonNode root = objectMapper.readTree(res.getInputStream());
+            JsonNode arr = root.isArray() ? root : (root.has("voices") ? root.path("voices") : root.path("data"));
+            if (!arr.isArray()) return;
+            for (JsonNode n : arr) {
+                String id = firstNonBlank(n, "id", "code", "voice_id");
+                String name = firstNonBlank(n, "name", "display_name", "title");
+                if (name.isEmpty()) name = id;
+                if (name.isEmpty()) continue;
+
+                JsonNode labels = n.path("labels");
+                String gender = firstNonBlank(n, "gender");
+                if (gender.isEmpty() && labels.isObject()) gender = firstNonBlank(labels, "gender");
+                gender = gender.toLowerCase();
+
+                String region = firstNonBlank(n, "region");
+                String accent = labels.isObject() ? firstNonBlank(labels, "accent") : firstNonBlank(n, "accent");
+                String useCase = labels.isObject() ? firstNonBlank(labels, "use_case") : firstNonBlank(n, "use_case");
+                String age = labels.isObject() ? firstNonBlank(labels, "age") : firstNonBlank(n, "age");
+                String category = firstNonBlank(n, "category");
+
+                String rawLang = firstNonBlank(n, "lang", "language", "language_code", "locale");
+                if (rawLang.isEmpty() && labels.isObject()) rawLang = firstNonBlank(labels, "language", "lang");
+                String lang = normalizeLangCode(rawLang, providerKey);
+
+                String desc = firstNonBlank(n, "description");
+                String sampleUrl = firstNonBlank(n, "sampleUrl", "preview_url", "demo", "audio_link", "sample_audio");
+                if (sampleUrl.isEmpty()) {
+                    String rel = firstNonBlank(n, "sampleAudioUrl");
+                    if (!rel.isEmpty()) sampleUrl = "https://api.vieneu.io" + rel;
+                }
+
+                Map<String, Object> item = new java.util.LinkedHashMap<>();
+                item.put("id", id.isEmpty() ? name : id);
+                item.put("name", name);
+                item.put("gender", gender);
+                item.put("region", region);
+                item.put("accent", accent);
+                item.put("useCase", useCase);
+                item.put("age", age);
+                item.put("category", category);
+                item.put("lang", lang);
+                item.put("langRaw", rawLang);
+                item.put("description", desc);
+                item.put("provider", providerKey);
+                item.put("sampleUrl", sampleUrl);
+                out.add(item);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static String firstNonBlank(JsonNode node, String... keys) {
+        if (node == null || !node.isObject()) return "";
+        for (String k : keys) {
+            if (node.has(k) && !node.get(k).isNull()) {
+                String s = node.get(k).asText("").trim();
+                if (!s.isEmpty()) return s;
+            }
+        }
+        return "";
+    }
+
+    private static String normalizeLangCode(String raw, String providerKey) {
+        if (raw == null || raw.isBlank()) {
+            return "vieoffine".equals(providerKey) ? "vi" : "en";
+        }
+        String s = raw.trim().toLowerCase();
+        if (s.equals("vi") || s.startsWith("vi-") || s.startsWith("vi_") || s.contains("viet")) return "vi";
+        if (s.equals("en") || s.startsWith("en-") || s.startsWith("en_") || s.contains("english")) return "en";
+        return s;
+    }
+
+    private static boolean isAllowedSampleHost(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase();
+        return h.equals("api.vieneu.io")
+                || h.equals("storage.googleapis.com")
+                || h.equals("tool.thienphuads.com")
+                || h.equals("api.elevenlabs.io")
+                || h.endsWith(".elevenlabs.io")
+                || h.equals("vbee.vn")
+                || h.endsWith(".vbee.vn")
+                || h.equals("vbee.ai")
+                || h.endsWith(".vbee.ai")
+                || h.endsWith(".amazonaws.com")
+                || h.endsWith(".cloudfront.net");
+    }
+
+    @GetMapping("/voices/catalog/sample")
+    public ResponseEntity<?> proxyVoiceSample(@RequestParam("url") String url) {
+        if (url == null || !url.startsWith("https://")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "URL audio mẫu không hợp lệ."));
+        }
+        try {
+            URI uri = URI.create(url);
+            if (!isAllowedSampleHost(uri.getHost())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Host audio mẫu chưa được cho phép: " + uri.getHost()));
+            }
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(uri)
+                    .timeout(Duration.ofSeconds(15))
+                    .header("User-Agent", "Mozilla/5.0")
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> resp = sampleHttpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300 || resp.body() == null || resp.body().length == 0) {
+                return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(Map.of("error", "Không tải được audio mẫu (HTTP " + resp.statusCode() + ")."));
+            }
+            String ct = resp.headers().firstValue("content-type").orElse("audio/mpeg");
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(ct))
+                    .body(resp.body());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("error", "Lỗi tải audio mẫu từ máy chủ: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping(value = "/voices/clone", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> cloneVoice(
+            @RequestParam("name") String name,
+            @RequestParam(value = "description", required = false, defaultValue = "") String description,
+            @RequestParam(value = "denoise", required = false, defaultValue = "true") boolean denoise,
+            @RequestParam("file") MultipartFile file
+    ) {
+        String cleanName = name == null ? "" : name.trim();
+        if (cleanName.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Hãy đặt tên cho giọng."));
+        }
+        if (cleanName.length() > 40) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Tên giọng tối đa 40 ký tự."));
+        }
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng chọn file âm thanh mẫu (.wav)."));
+        }
+        try {
+            VieOffineOnnxEngine.EnrolledVoice enrolled = engine.enrollVoice(file.getBytes(), denoise);
+            List<Double> embList = new ArrayList<>(enrolled.speakerEmb().length);
+            for (float x : enrolled.speakerEmb()) {
+                embList.add(Math.round(x * 1_000_000.0) / 1_000_000.0);
+            }
+            // Trả thẳng vector giọng cho trình duyệt lưu vào IndexedDB trên máy user (không ghi đĩa server)
+            return ResponseEntity.ok(Map.of(
+                    "id", cleanName,
+                    "name", cleanName,
+                    "description", (description == null || description.isBlank()) ? "giọng đã lưu" : description.trim(),
+                    "gender", "",
+                    "isSaved", true,
+                    "denoised", denoise && denoiserEngine.isAvailable(),
+                    "engine", "vieoffine",
+                    "speaker_emb", embList,
+                    "codes", enrolled.refCodes() != null ? enrolled.refCodes() : new long[0][0]
+            ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi clone giọng nói: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping(value = "/audio/denoise", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> denoiseAudio(@RequestParam("file") MultipartFile file) {
+        if (!denoiserEngine.isAvailable()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "Model lọc tạp âm AI (denoiser.onnx) chưa được nạp."));
+        }
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng chọn file âm thanh cần lọc tạp âm."));
+        }
+        try {
+            byte[] cleanWav = denoiserEngine.denoiseWav(file.getBytes());
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("audio/wav"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"vieoffine-denoised-48k.wav\"")
+                    .body(cleanWav);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi lọc tạp âm AI: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping(value = "/audio/separate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> separateVoice(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "passes", required = false, defaultValue = "1") int passes
+    ) {
+        if (!denoiserEngine.isAvailable()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "Model AI tách giọng (denoiser.onnx) chưa được nạp."));
+        }
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng chọn file âm thanh hoặc video cần tách giọng."));
+        }
+        long t0 = System.currentTimeMillis();
+        try {
+            AudioProcessor.MonoAudio decoded = AudioProcessor.decodeWav(file.getBytes());
+            float[] orig = AudioProcessor.resample(decoded.samples(), decoded.sampleRate(), DenoiserOnnxEngine.SAMPLE_RATE);
+            int numPasses = Math.max(1, Math.min(2, passes));
+            float[] vocals = orig;
+            for (int p = 0; p < numPasses; p++) {
+                vocals = denoiserEngine.denoise48k(vocals);
+            }
+
+            int len = Math.min(orig.length, vocals.length);
+            float[] bg = new float[len];
+            float bgPeak = 1e-6f;
+            for (int i = 0; i < len; i++) {
+                float d = orig[i] - vocals[i];
+                bg[i] = d;
+                float a = Math.abs(d);
+                if (a > bgPeak) bgPeak = a;
+            }
+            if (bgPeak > 0.96f) {
+                float g = 0.96f / bgPeak;
+                for (int i = 0; i < len; i++) bg[i] *= g;
+            }
+
+            byte[] vocalsWav = WavEncoder.encodePcm16(vocals, DenoiserOnnxEngine.SAMPLE_RATE);
+            byte[] bgWav = WavEncoder.encodePcm16(bg, DenoiserOnnxEngine.SAMPLE_RATE);
+            double durationSec = (double) len / DenoiserOnnxEngine.SAMPLE_RATE;
+
+            Map<String, Object> out = new java.util.LinkedHashMap<>();
+            out.put("vocalsBase64", java.util.Base64.getEncoder().encodeToString(vocalsWav));
+            out.put("backgroundBase64", java.util.Base64.getEncoder().encodeToString(bgWav));
+            out.put("sampleRate", DenoiserOnnxEngine.SAMPLE_RATE);
+            out.put("durationSec", Math.round(durationSec * 100.0) / 100.0);
+            out.put("passes", numPasses);
+            out.put("elapsedMs", System.currentTimeMillis() - t0);
+            return ResponseEntity.ok(out);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi tách giọng nói AI: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/stt/status")
+    public Map<String, Object> sttStatus() {
+        return Map.of(
+                "available", soundTextEngine.isAvailable(),
+                "gipformerAvailable", soundTextEngine.isGipformerAvailable(),
+                "senseVoiceAvailable", soundTextEngine.isSenseVoiceAvailable(),
+                "sileroVadAvailable", soundTextEngine.isSileroVadAvailable(),
+                "translateAvailable", soundTextEngine.isTranslateAvailable(),
+                "engine", soundTextEngine.getEngineSummary()
+        );
+    }
+
+    /**
+     * Endpoint Realtime siêu tốc (~100-250ms, trễ 1-2s giống SoundText) cho cả Partial (đang nói) và Final (chốt câu).
+     */
+    @PostMapping(value = "/stt/realtime", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> transcribeRealtime(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "language", required = false, defaultValue = "vi") String language,
+            @RequestParam(value = "final", required = false, defaultValue = "true") boolean isFinal,
+            @RequestParam(value = "translateToVi", required = false, defaultValue = "true") boolean translateToVi
+    ) {
+        if (!soundTextEngine.isAvailable()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "Mô hình SoundText ASR chưa được nạp trong models/soundtext."));
+        }
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Chưa có dữ liệu âm thanh."));
+        }
+        try {
+            SoundTextAsrEngine.RealtimeChunkResult r = soundTextEngine.transcribeRealtimeChunk(
+                    file.getBytes(), language, isFinal, translateToVi);
+            Map<String, Object> out = new java.util.LinkedHashMap<>();
+            out.put("text", r.text());
+            out.put("viText", r.viText());
+            out.put("detectedLanguage", r.detectedLanguage());
+            out.put("isFinal", r.isFinal());
+            out.put("elapsedMs", r.elapsedMs());
+            out.put("engine", r.engine());
+            return ResponseEntity.ok(out);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi nhận diện Realtime: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Endpoint trích xuất chữ trong Video / Audio (Silero VAD v5 + Gipformer-65M / SenseVoiceSmall + S1/S2 + Dịch VI).
+     */
+    @PostMapping(value = "/stt/video", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> transcribeVideo(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "language", required = false, defaultValue = "vi") String language,
+            @RequestParam(value = "translateToVi", required = false, defaultValue = "true") boolean translateToVi,
+            @RequestParam(value = "denoise", required = false, defaultValue = "false") boolean denoise,
+            @RequestParam(value = "diarize", required = false, defaultValue = "true") boolean diarize
+    ) {
+        if (!soundTextEngine.isAvailable()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "Mô hình SoundText ASR chưa được nạp trong models/soundtext."));
+        }
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng gửi file âm thanh WAV từ video/audio."));
+        }
+        try {
+            SoundTextAsrEngine.TranscriptResult res = soundTextEngine.transcribeVideoOrAudio(
+                    file.getBytes(), language, translateToVi, denoise, diarize);
+            List<Map<String, Object>> segs = new ArrayList<>();
+            for (SoundTextAsrEngine.TranscriptSegment s : res.segments()) {
+                Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("startMs", s.startMs());
+                m.put("endMs", s.endMs());
+                m.put("start", s.startMs() / 1000.0);
+                m.put("end", s.endMs() / 1000.0);
+                m.put("speaker", s.speaker());
+                m.put("text", s.text());
+                m.put("viText", s.viText());
+                segs.add(m);
+            }
+            Map<String, Object> out = new java.util.LinkedHashMap<>();
+            out.put("text", res.text());
+            out.put("viText", res.viText());
+            out.put("detectedLanguage", res.detectedLanguage());
+            out.put("segments", segs);
+            out.put("durationSec", res.durationSec());
+            out.put("elapsedMs", res.elapsedMs());
+            out.put("engine", res.engine());
+            out.put("usedSileroVad", res.usedSileroVad());
+            out.put("usedDenoiser", res.usedDenoiser());
+            out.put("speakerCount", res.speakerCount());
+            return ResponseEntity.ok(out);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi trích xuất chữ trong Video/Audio: " + e.getMessage()));
+        }
+    }
+
+    public record TranslateBatchRequest(List<String> texts, String sourceLang, String mode) {}
+
+    @PostMapping("/stt/translate")
+    public ResponseEntity<?> translateBatch(@RequestBody TranslateBatchRequest req) {
+        if (req == null || req.texts() == null || req.texts().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Không có câu nào cần dịch."));
+        }
+        String mode = req.mode() != null ? req.mode().trim().toLowerCase() : "offline";
+        String sl = (req.sourceLang() != null && !req.sourceLang().isBlank()) ? req.sourceLang().split("-")[0] : "auto";
+        List<String> translated = new ArrayList<>(req.texts().size());
+
+        try {
+            if ("online".equals(mode)) {
+                for (String t : req.texts()) {
+                    String s = t == null ? "" : t.trim();
+                    if (s.isEmpty()) {
+                        translated.add("");
+                        continue;
+                    }
+                    translated.add(translateViaGoogleFree(s, sl));
+                }
+            } else {
+                if (!opusMtEngine.isAvailable()) {
+                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                            .body(Map.of("error", "Model dịch Offline (opus-mt-en-vi) chưa được nạp."));
+                }
+                for (String t : req.texts()) {
+                    String s = t == null ? "" : t.trim();
+                    translated.add(s.isEmpty() ? "" : opusMtEngine.translateEnToVi(s));
+                }
+            }
+            return ResponseEntity.ok(Map.of("translations", translated, "mode", mode));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi dịch sang Tiếng Việt: " + e.getMessage()));
+        }
+    }
+
+    private String translateViaGoogleFree(String text, String sourceLang) throws Exception {
+        String encoded = java.net.URLEncoder.encode(text, StandardCharsets.UTF_8);
+        String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl="
+                + (sourceLang.isBlank() ? "auto" : sourceLang) + "&tl=vi&dt=t&q=" + encoded;
+        HttpRequest httpReq = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(15))
+                .header("User-Agent", "Mozilla/5.0")
+                .GET()
+                .build();
+        HttpResponse<String> resp = sampleHttpClient.send(httpReq, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (resp.statusCode() != 200) {
+            throw new RuntimeException("Google Translate HTTP " + resp.statusCode());
+        }
+        JsonNode arr = objectMapper.readTree(resp.body());
+        StringBuilder sb = new StringBuilder();
+        JsonNode sentences = arr.get(0);
+        if (sentences != null && sentences.isArray()) {
+            for (JsonNode part : sentences) {
+                if (part.isArray() && part.size() > 0 && part.get(0).isTextual()) {
+                    sb.append(part.get(0).asText());
+                }
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    @DeleteMapping("/voices/{name}")
+    public ResponseEntity<?> deleteVoice(@PathVariable("name") String name) {
+        try {
+            voicesRepository.deleteUserVoice(name);
+            return ResponseEntity.ok(Map.of("deleted", name));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi xoá giọng: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/tts")
+    public ResponseEntity<?> synthesize(@RequestBody TtsRequest req) {
+        if (req.text() == null || req.text().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng nhập văn bản cần đọc."));
+        }
+        if (req.voice() == null || req.voice().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng chọn giọng đọc."));
+        }
+
+        try {
+            List<SoundEffectSynthesizer.Segment> segments = SoundEffectSynthesizer.splitSegments(req.text());
+            if (segments.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Văn bản không có nội dung hợp lệ."));
+            }
+
+            boolean isPiper = piperEngine.supportsVoice(req.voice());
+            UserVoicesRepository.SavedVoice vieVoice = null;
+            if (!isPiper) {
+                if (req.customVoice() != null && req.customVoice().speaker_emb() != null && req.customVoice().speaker_emb().length > 0) {
+                    long[][] refCodes = (req.customVoice().codes() != null && req.customVoice().codes().length > 0)
+                            ? req.customVoice().codes()
+                            : null;
+                    vieVoice = new UserVoicesRepository.SavedVoice(
+                            req.voice(), "giọng trên máy user", "", true, null,
+                            req.customVoice().speaker_emb(), refCodes
+                    );
+                } else {
+                    Optional<UserVoicesRepository.SavedVoice> voiceOpt = voicesRepository.findById(req.voice());
+                    if (voiceOpt.isEmpty()) {
+                        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                                .body(Map.of("error", "Không tìm thấy giọng '" + req.voice() + "'"));
+                    }
+                    vieVoice = voiceOpt.get();
+                }
+            }
+            String styleKey = (req.style() != null && !req.style().isBlank()) ? req.style().trim().toLowerCase() : "tu_nhien";
+            double baseTemp = req.temperature() != null ? req.temperature() : 0.8;
+            double temp = switch (styleKey) {
+                case "tin_tuc" -> Math.min(baseTemp, 0.62);
+                case "buon_cham" -> Math.min(baseTemp, 0.65);
+                case "thi_tham" -> Math.min(baseTemp, 0.55);
+                case "vui_ve" -> Math.max(baseTemp, 0.98);
+                case "kich_tinh" -> Math.max(baseTemp, 1.05);
+                default -> baseTemp;
+            };
+            double topP = switch (styleKey) {
+                case "tin_tuc", "buon_cham" -> 0.90;
+                case "thi_tham" -> 0.88;
+                case "vui_ve", "kich_tinh" -> 0.97;
+                default -> 0.95;
+            };
+
+            List<byte[]> wavParts = new ArrayList<>(segments.size());
+            for (SoundEffectSynthesizer.Segment seg : segments) {
+                if (seg.isSfx()) {
+                    float[] sfxPcm = SoundEffectSynthesizer.synthesize(seg.value());
+                    wavParts.add(WavEncoder.encodePcm16(sfxPcm, SoundEffectSynthesizer.SAMPLE_RATE));
+                } else {
+                    byte[] speechWav = isPiper
+                            ? piperEngine.synthesizeWav(seg.value(), req.voice())
+                            : engine.synthesizeWav(seg.value(), vieVoice, temp, 25, topP, styleKey);
+                    wavParts.add(speechWav);
+                }
+            }
+
+            byte[] finalWav = SoundEffectSynthesizer.joinWavBytes(wavParts, 80);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("audio/wav"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"vieoffine-standalone.wav\"")
+                    .body(finalWav);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi tổng hợp giọng nói: " + e.getMessage()));
+        }
+    }
+}
