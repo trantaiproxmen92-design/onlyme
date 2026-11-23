@@ -374,8 +374,10 @@ public class VieOffineOnnxEngine {
             }
         }
 
-        float[] joined = new float[totalSamples];
-        int offset = 0;
+        int leadPadSamples = (int) (SAMPLE_RATE * 0.12); // 120ms đệm đầu tránh nuốt chữ đầu khi phát
+        int tailPadSamples = (int) (SAMPLE_RATE * 0.08); // 80ms đệm cuối tránh cắt cụt đuôi
+        float[] joined = new float[leadPadSamples + totalSamples + tailPadSamples];
+        int offset = leadPadSamples;
         for (int i = 0; i < wavParts.size(); i++) {
             float[] part = wavParts.get(i);
             System.arraycopy(part, 0, joined, offset, part.length);

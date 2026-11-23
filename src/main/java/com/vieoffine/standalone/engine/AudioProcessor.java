@@ -85,8 +85,8 @@ public final class AudioProcessor {
             return mono;
         }
 
-        // -30 dB threshold
-        float thresh = peak * 0.0316f;
+        // -42 dB threshold (giữ nguyên các phụ âm đầu nhẹ như h, s, x, th, ph, kh, ch)
+        float thresh = peak * 0.008f;
         int win = Math.max(1, sampleRate / 100); // 10ms window
         int start = 0;
         for (int i = 0; i < mono.length; i += win) {
@@ -97,7 +97,7 @@ public final class AudioProcessor {
                 if (a > maxW) maxW = a;
             }
             if (maxW >= thresh) {
-                start = Math.max(0, i - win * 2);
+                start = Math.max(0, i - win * 8); // chừa 80ms pre-roll trước chữ đầu
                 break;
             }
         }
@@ -112,7 +112,7 @@ public final class AudioProcessor {
                 if (a > maxW) maxW = a;
             }
             if (maxW >= thresh) {
-                stop = Math.min(mono.length, end + win * 2);
+                stop = Math.min(mono.length, end + win * 8); // chừa 80ms post-roll sau chữ cuối
                 break;
             }
         }

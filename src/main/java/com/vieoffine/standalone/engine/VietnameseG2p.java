@@ -183,6 +183,8 @@ public final class VietnameseG2p {
             return "";
         }
         String text = Normalizer.normalize(rawText.trim(), Normalizer.Form.NFC);
+        // Lọc dấu gạch đầu dòng / dấu nháy thừa ở đầu câu để frame đầu không bị nuốt chữ
+        text = text.replaceFirst("^[\\s\\-–—•·\"“”‘’«»*]+", "");
         Matcher m = TOKEN_RE.matcher(text);
         List<String> out = new ArrayList<>();
 

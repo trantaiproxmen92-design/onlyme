@@ -236,8 +236,9 @@ public class PiperOnnxEngine {
         }
 
         List<float[]> parts = new ArrayList<>();
-        int totalSamples = 0;
         int gapSamples = (int) (TARGET_SAMPLE_RATE * 0.15);
+        int leadPadSamples = (int) (TARGET_SAMPLE_RATE * 0.12); // 120ms leading silence prevents audio device / browser wake-up clipping
+        int tailPadSamples = (int) (TARGET_SAMPLE_RATE * 0.08); // 80ms trailing silence prevents abrupt tail cutoff
 
         synchronized (inferLock) {
             for (int i = 0; i < chunks.size(); i++) {
@@ -247,16 +248,20 @@ public class PiperOnnxEngine {
                 if (wavNative.length > 0) {
                     float[] wav48k = AudioProcessor.resample(wavNative, model.sampleRate, TARGET_SAMPLE_RATE);
                     parts.add(wav48k);
-                    totalSamples += wav48k.length;
-                    if (i + 1 < chunks.size()) {
-                        totalSamples += gapSamples;
-                    }
                 }
             }
         }
 
+        int totalSamples = leadPadSamples + tailPadSamples;
+        for (int i = 0; i < parts.size(); i++) {
+            totalSamples += parts.get(i).length;
+            if (i + 1 < parts.size()) {
+                totalSamples += gapSamples;
+            }
+        }
+
         float[] joined = new float[totalSamples];
-        int offset = 0;
+        int offset = leadPadSamples;
         for (int i = 0; i < parts.size(); i++) {
             float[] p = parts.get(i);
             System.arraycopy(p, 0, joined, offset, p.length);

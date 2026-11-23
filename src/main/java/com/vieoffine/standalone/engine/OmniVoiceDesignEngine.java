@@ -907,16 +907,17 @@ public class OmniVoiceDesignEngine {
             }
         }
 
-        int fadeLen = Math.min(out.length / 4, (SAMPLE_RATE * 30) / 1000);
+        int fadeLen = Math.min(out.length / 8, (SAMPLE_RATE * 10) / 1000); // 10ms fade nhẹ tránh làm mờ chữ đầu
         for (int i = 0; i < fadeLen; i++) {
             float gain = (float) (0.5 * (1.0 - Math.cos(Math.PI * i / fadeLen)));
             out[i] *= gain;
             out[out.length - 1 - i] *= gain;
         }
 
-        int padSamples = (SAMPLE_RATE * 80) / 1000;
-        float[] padded = new float[out.length + padSamples * 2];
-        System.arraycopy(out, 0, padded, padSamples, out.length);
+        int leadPad = (SAMPLE_RATE * 120) / 1000; // 120ms đệm đầu tránh bị nuốt chữ đầu khi phát
+        int tailPad = (SAMPLE_RATE * 80) / 1000;
+        float[] padded = new float[leadPad + out.length + tailPad];
+        System.arraycopy(out, 0, padded, leadPad, out.length);
         return padded;
     }
 }
