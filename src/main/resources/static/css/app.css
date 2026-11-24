@@ -1717,3 +1717,822 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
     padding-top: 12px;
     border-top: 1px solid rgba(212, 175, 55, 0.2);
 }
+
+/* ==================== PRO VIDEO DUBBING STUDIO TAB ==================== */
+.dub-workflow-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.dub-step-pill {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(12, 22, 28, 0.85);
+    border: 1px solid rgba(212, 175, 55, 0.26);
+    color: #94a3b8;
+}
+.dub-step-pill.active {
+    background: rgba(212, 175, 55, 0.2);
+    border-color: rgba(245, 208, 97, 0.65);
+    color: #fff8dc;
+}
+.dub-subcard {
+    background: rgba(8, 16, 22, 0.72);
+    border: 1px solid rgba(212, 175, 55, 0.22);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+}
+.dub-check-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 10px;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+}
+.dub-check-grid label {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-weight: 500;
+}
+.dub-check-grid input[type="checkbox"] {
+    width: auto;
+    accent-color: #2dd4bf;
+}
+.dub-style-chips {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+.dub-style-chip {
+    background: rgba(12, 22, 28, 0.88);
+    border: 1px solid rgba(212, 175, 55, 0.25);
+    color: #cbd5e1;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.dub-style-chip:hover {
+    border-color: #f0c964;
+    color: #fff8dc;
+}
+.dub-style-chip.active {
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.28), rgba(20, 184, 166, 0.22));
+    border-color: #f5d061;
+    color: #fffdf0;
+    box-shadow: 0 0 12px rgba(245, 208, 97, 0.22);
+}
+.dub-ai-api-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(8, 16, 22, 0.82);
+    border: 1px solid rgba(45, 212, 191, 0.28);
+    flex-wrap: wrap;
+}
+.dub-roles-box {
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(8, 16, 22, 0.78);
+    border: 1px solid rgba(212, 175, 55, 0.28);
+}
+.dub-roles-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 8px;
+}
+.dub-role-card {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid var(--border);
+}
+.dub-stage-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr);
+    gap: 14px;
+    align-items: stretch;
+}
+.dub-video-col .srt-video-stage {
+    min-height: 295px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(212, 175, 55, 0.28);
+}
+.dub-video-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+    background: radial-gradient(circle at center, rgba(16, 29, 38, 0.92), rgba(6, 11, 16, 0.98));
+    z-index: 2;
+}
+.dub-mixer-col {
+    background: rgba(8, 16, 22, 0.85);
+    border: 1px solid rgba(212, 175, 55, 0.26);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.dub-mixer-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.dub-mixer-options {
+    margin-top: 4px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.dub-label-orig-wave {
+    height: 44px;
+    border-left: 3px solid #60a5fa;
+}
+.dub-lane-orig-wave {
+    height: 44px;
+    background: #0a1929;
+}
+.tl-block.violet { background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; }
+.tl-block.sky { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #fff; }
+.tl-block.gold { background: linear-gradient(135deg, #f5d061, #d97706); color: #1c1304; }
+
+.dub-label-free-cues {
+    height: 132px;
+    border-left: 3px solid #f97316;
+}
+.dub-lane-free-cues {
+    height: 132px;
+    background:
+        linear-gradient(180deg,
+            transparent 43px, rgba(148, 163, 184, 0.12) 44px,
+            transparent 44px, transparent 87px,
+            rgba(148, 163, 184, 0.12) 88px, transparent 88px),
+        #0a101b;
+    cursor: crosshair;
+}
+.tl-block.dimmed-speaker {
+    opacity: 0.28;
+    filter: grayscale(0.35);
+}
+.tl-block-wav-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.65);
+    border-radius: 0 3px 3px 0;
+    pointer-events: none;
+}
+.dub-tl-drag-tooltip {
+    position: absolute;
+    top: 4px;
+    z-index: 12;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid #f5d061;
+    color: #fff8dc;
+    font-family: monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
+    pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+}
+.dub-char-table-box {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(8, 16, 22, 0.82);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+}
+.dub-char-filter-table tbody tr.dub-char-row {
+    cursor: pointer;
+    transition: background 0.14s ease;
+}
+.dub-char-filter-table tbody tr.dub-char-row:hover {
+    background: rgba(212, 175, 55, 0.1);
+}
+.dub-char-filter-table tbody tr.dub-char-row.active-filter {
+    background: linear-gradient(90deg, rgba(212, 175, 55, 0.22), rgba(20, 184, 166, 0.14));
+    box-shadow: inset 3px 0 0 #f5d061;
+}
+.dub-filter-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, rgba(212, 175, 55, 0.18), rgba(20, 184, 166, 0.12));
+    border: 1px solid rgba(245, 208, 97, 0.48);
+    font-size: 0.82rem;
+    color: #fff8dc;
+    flex-wrap: wrap;
+}
+.dub-pos-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 5px;
+}
+.dub-pos-slider {
+    flex: 1;
+    height: 5px;
+    accent-color: #f5d061;
+    cursor: ew-resize;
+    margin: 0;
+}
+.dub-nudge-btn {
+    padding: 1px 5px !important;
+    font-size: 0.68rem !important;
+    line-height: 1.3;
+    border-radius: 5px !important;
+}
+.ch-table tbody tr.dub-row-dragging {
+    opacity: 0.45;
+}
+.ch-table tbody tr.dub-row-drop-target {
+    box-shadow: inset 0 2px 0 #f5d061;
+}
+
+/* ==================== 4-STEP CLICKABLE TAB BAR (TAB DUB) ==================== */
+.dub-step-tabs-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+.dub-step-tab {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(10, 19, 24, 0.88);
+    border: 1px solid rgba(212, 175, 55, 0.24);
+    color: #cbd5e1;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.16s ease;
+}
+.dub-step-tab:hover {
+    border-color: rgba(245, 208, 97, 0.55);
+    background: rgba(18, 32, 40, 0.94);
+}
+.dub-step-tab.active {
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(20, 184, 166, 0.18));
+    border-color: #f5d061;
+    color: #fffdf0;
+    box-shadow: 0 6px 20px rgba(212, 175, 55, 0.16);
+}
+.dub-step-num {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.85rem;
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+}
+.dub-step-tab.active .dub-step-num {
+    background: linear-gradient(135deg, #f5d061, #d4af37);
+    color: #141006;
+}
+.dub-step-tab.completed .dub-step-num {
+    background: rgba(34, 197, 94, 0.24);
+    color: #4ade80;
+}
+.dub-step-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.dub-step-label strong {
+    font-size: 0.86rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dub-step-label small {
+    font-size: 0.72rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dub-step-pane {
+    display: none;
+}
+.dub-step-pane.active {
+    display: block;
+}
+
+/* ==================== STUDIO CUE CARDS UI (MATCHING REFERENCE) ==================== */
+.dub-studio-panel {
+    background: rgba(7, 13, 18, 0.86);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 14px;
+    padding: 12px 14px;
+}
+.dub-char-pills-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.dub-char-pills-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex: 1;
+}
+.dub-char-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 32, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #cbd5e1;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.dub-char-pill:hover {
+    border-color: rgba(34, 197, 94, 0.5);
+    color: #f8fafc;
+}
+.dub-char-pill.active {
+    background: rgba(20, 83, 45, 0.42);
+    border-color: #22c55e;
+    color: #dcfce7;
+    box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.25);
+}
+.dub-pill-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #05120d;
+}
+.dub-pill-badge {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.2);
+    color: #4ade80;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+.dub-circle-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    padding: 0;
+    background: rgba(15, 23, 32, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #e2e8f0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.dub-circle-btn:hover { border-color: #f5d061; color: #fff8dc; }
+.dub-icon-pill-btn {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(15, 23, 32, 0.92);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    color: #f0c964;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.dub-icon-pill-btn:hover { background: rgba(212, 175, 55, 0.16); }
+
+.dub-toolbar-row2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.dub-search-wrap {
+    flex: 1;
+    min-width: 220px;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.dub-search-ico {
+    position: absolute;
+    left: 10px;
+    font-size: 0.82rem;
+    opacity: 0.65;
+    pointer-events: none;
+}
+.dub-search-wrap input {
+    width: 100%;
+    padding: 7px 10px 7px 32px;
+    font-size: 0.82rem;
+    border-radius: 9px;
+    background: rgba(12, 18, 25, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.dub-tool-btn {
+    background: rgba(15, 23, 32, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    color: #e2e8f0;
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.dub-tool-btn:hover:not(:disabled) { border-color: #f0c964; color: #fff8dc; }
+.dub-tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.dub-page-size-group {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+    border-radius: 9px;
+    background: rgba(12, 18, 25, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.dub-page-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.dub-page-btn.active {
+    background: #16a34a;
+    color: #fff;
+}
+.dub-find-replace-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    border-radius: 9px;
+    background: rgba(15, 23, 36, 0.92);
+    border: 1px solid rgba(45, 212, 191, 0.32);
+    flex-wrap: wrap;
+}
+.dub-toolbar-row3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    flex-wrap: wrap;
+}
+.dub-view-switch {
+    display: inline-flex;
+    background: rgba(12, 18, 25, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 8px;
+    padding: 2px;
+}
+.dub-view-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.dub-view-btn.active {
+    background: #16a34a;
+    color: #fff;
+}
+.dub-magic-group {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 8px;
+    background: rgba(88, 28, 135, 0.28);
+    border: 1px solid rgba(168, 85, 247, 0.42);
+    overflow: hidden;
+}
+.dub-magic-btn {
+    background: transparent;
+    border: none;
+    border-right: 1px solid rgba(168, 85, 247, 0.25);
+    color: #e9d5ff;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.dub-magic-btn:last-child { border-right: none; }
+.dub-magic-btn:hover { background: rgba(168, 85, 247, 0.24); color: #fff; }
+
+/* Danh sách thẻ lời thoại */
+.dub-cue-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 580px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+.dub-cue-card {
+    background: #0d131a;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    padding: 10px 12px 9px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dub-cue-card:hover {
+    border-color: rgba(45, 212, 191, 0.42);
+}
+.dub-cue-card.selected-card {
+    border-color: #22c55e;
+    box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.28);
+}
+.dub-cue-card.dub-row-dragging { opacity: 0.45; }
+.dub-cue-card.dub-row-drop-target { box-shadow: inset 0 2px 0 #f5d061; }
+
+.dub-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+.dub-card-idx {
+    font-weight: 800;
+    font-size: 0.84rem;
+    color: #4ade80;
+    cursor: pointer;
+}
+.dub-card-timepill {
+    padding: 3px 10px;
+    border-radius: 7px;
+    background: rgba(15, 23, 35, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #f8fafc;
+    cursor: pointer;
+}
+.dub-card-timepill:hover { border-color: #f5d061; }
+
+.dub-card-actions-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.dub-cact-btn {
+    background: rgba(20, 27, 36, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #cbd5e1;
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.dub-cact-btn:hover:not(:disabled) {
+    background: rgba(30, 41, 59, 0.95);
+    border-color: rgba(245, 208, 97, 0.5);
+    color: #fff;
+}
+.dub-cact-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.dub-card-controls-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.dub-ctrl-select, .dub-ctrl-voice-btn {
+    background: #121922;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.dub-ctrl-voice-btn {
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.35);
+    max-width: 210px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dub-ctrl-voice-btn:hover { border-color: #4ade80; background: rgba(20, 83, 45, 0.25); }
+
+.dub-card-editor-grid {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+}
+.dub-sua-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+}
+.dub-sua-badge {
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.48);
+    background: rgba(20, 83, 45, 0.25);
+    padding: 3px 5px;
+    border-radius: 6px;
+}
+.dub-zh-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #64748b;
+    letter-spacing: 0.04em;
+}
+.dub-card-lines-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+.dub-line-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+.dub-vi-input {
+    flex: 1;
+    min-width: 0;
+    background: #090e14 !important;
+    border: 1px solid rgba(148, 163, 184, 0.24) !important;
+    color: #f8fafc !important;
+    border-radius: 8px !important;
+    padding: 7px 11px !important;
+    font-size: 0.86rem !important;
+    font-weight: 500;
+}
+.dub-vi-input:focus { border-color: #22c55e !important; outline: none; }
+.dub-orig-input {
+    flex: 1;
+    min-width: 120px;
+    background: #090e14 !important;
+    border: 1px solid rgba(148, 163, 184, 0.16) !important;
+    color: #94a3b8 !important;
+    border-radius: 7px !important;
+    padding: 5px 9px !important;
+    font-size: 0.78rem !important;
+}
+.dub-icon-sq-btn {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 7px;
+    padding: 0;
+    background: #141c26;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #cbd5e1;
+    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.dub-icon-sq-btn:hover:not(:disabled) { border-color: #f5d061; color: #fff; }
+.dub-icon-sq-btn.play-green {
+    background: #16a34a;
+    border-color: #22c55e;
+    color: #fff;
+}
+.dub-icon-sq-btn.play-green:hover { background: #22c55e; }
+.dub-dur-pill {
+    padding: 4px 8px;
+    border-radius: 7px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: monospace;
+    background: rgba(20, 83, 45, 0.35);
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    color: #4ade80;
+    white-space: nowrap;
+}
+.dub-dur-pill.warn {
+    background: rgba(127, 29, 29, 0.35);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+}
+.dub-pct-pill {
+    padding: 4px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: rgba(234, 179, 8, 0.16);
+    border: 1px solid rgba(234, 179, 8, 0.38);
+    color: #fde047;
+    white-space: nowrap;
+}
+.dub-card-footer-bar {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(148, 163, 184, 0.1);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.dub-card-fill-track {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 160px;
+}
+.dub-card-est-text {
+    font-size: 0.73rem;
+    color: #94a3b8;
+    white-space: nowrap;
+}
+.dub-pagination-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+@media (max-width: 960px) {
+    .dub-step-tabs-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dub-line-row { flex-wrap: wrap; }
+    .dub-stage-grid { grid-template-columns: 1fr; }
+    .dub-check-grid { grid-template-columns: 1fr; }
+}

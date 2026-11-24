@@ -8,9 +8,12 @@ target/
 apks/
 *.tar
 
-# Local secret overrides
+# Local secret overrides & external tools/cookies
 application-local.properties
 .env
+cookies.txt
+tools/cookies.txt
+tools/*.exe
 
 # IDE & OS
 .idea/

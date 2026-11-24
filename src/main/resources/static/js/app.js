@@ -231,9 +231,12 @@
         activeTab = tab;
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
-        const showFx = (tab === 'tts' || tab === 'conv' || tab === 'srt' || tab === 'stories');
+        const showFx = (tab === 'tts' || tab === 'conv' || tab === 'dub' || tab === 'srt' || tab === 'stories');
         document.getElementById('fxPanel').style.display = showFx ? 'block' : 'none';
         if (tab === 'voices') refreshCacheStats();
+        if (tab === 'dub' && window.VieDubStudio && typeof window.VieDubStudio.onTabActivated === 'function') {
+            window.VieDubStudio.onTabActivated();
+        }
     }
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -245,6 +248,7 @@
 
     function getActiveTextarea() {
         if (activeTab === 'conv') return lastActiveConvTextarea || document.querySelector('#convSegList textarea');
+        if (activeTab === 'dub') return (window.VieDubStudio && window.VieDubStudio.getActiveInput()) || document.getElementById('dubRewrittenSrtBox');
         if (activeTab === 'srt') return lastActiveSrtInput || document.getElementById('srtInput');
         if (activeTab === 'stories') return document.getElementById('chapterContentInput');
         return document.getElementById('textInput');
@@ -5459,6 +5463,17 @@ document.getElementById('flFont').addEventListener('input', function(e){
             }
         });
 
+        const sendToDubBtn = document.getElementById('sttSendToDubBtn');
+        if (sendToDubBtn) {
+            sendToDubBtn.addEventListener('click', () => {
+                if (!ensureHasContent()) return;
+                if (window.VieDubStudio && typeof window.VieDubStudio.importFromStt === 'function') {
+                    window.VieDubStudio.importFromStt(sttSegments, sttFile, sttBaseName);
+                }
+                switchTab('dub');
+            });
+        }
+
         sendToSrtBtn.addEventListener('click', () => {
             if (!ensureHasContent()) return;
             const dubMode = currentExportMode() === 'orig' ? 'orig' : 'vi';
@@ -6005,16 +6020,46 @@ document.getElementById('flFont').addEventListener('input', function(e){
             document.getElementById('statVoices').textContent = `${allVoices.length} giọng (${localVoices.length} máy bạn)`;
             populateVoiceSelect(voiceSelect, selectId);
             populateVoiceSelect(srtVoiceSelect, selectId);
+            const dubDefaultVoiceSelect = document.getElementById('dubDefaultVoiceSelect');
+            if (dubDefaultVoiceSelect) populateVoiceSelect(dubDefaultVoiceSelect, selectId || localStorage.getItem('dub_default_voice'));
             populateVoiceSelect(readerVoiceSelect, selectId || localStorage.getItem('reader_voice'));
             VoicePicker.syncTriggerButtons();
             refreshSpeakerGrid();
             renderSavedVoicesList();
             if (voiceCatalog.length) renderVoiceCatalog();
+            window.dispatchEvent(new CustomEvent('vieoffine:voices-updated'));
             setElStatus(ttsStatus, `Sẵn sàng — ${allVoices.length} giọng (${localVoices.length} lưu trên máy bạn + ${serverVoices.length} hệ thống).`, 'ok');
         } catch (err) {
             setElStatus(ttsStatus, err.message, 'error');
         }
     }
+
+    window.VieStudioBridge = {
+        API_BASE,
+        SAMPLE_RATE,
+        getAllVoices: () => allVoices,
+        getVoiceMap: () => voiceMap,
+        getVoiceDisplayLabel,
+        populateVoiceSelect,
+        openVoicePicker: (opts) => VoicePicker.open(opts),
+        syncVoiceTriggers: () => VoicePicker.syncTriggerButtons(),
+        fetchTtsWithCache,
+        convertAudioBytesToWavBlob,
+        parseWavToFloat32Mono,
+        resampleFloat32,
+        timeScaleWsola,
+        encodeMonoWav16,
+        parseSrt,
+        formatMsSrt,
+        formatMsShort,
+        parseFlexibleTimeToMs,
+        setElStatus,
+        triggerDownload,
+        triggerBlobDownload,
+        getTemperature: () => parseFloat(tempRange?.value || '0.8') || 0.8,
+        refreshCacheStats,
+        switchTab
+    };
 
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) {

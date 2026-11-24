@@ -2,6 +2,7 @@ package com.vieoffine.standalone.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vieoffine.standalone.engine.AiScriptRewriteService;
 import com.vieoffine.standalone.engine.AudioProcessor;
 import com.vieoffine.standalone.engine.DenoiserOnnxEngine;
 import com.vieoffine.standalone.engine.OmniVoiceDesignEngine;
@@ -10,6 +11,7 @@ import com.vieoffine.standalone.engine.PiperOnnxEngine;
 import com.vieoffine.standalone.engine.SoundEffectSynthesizer;
 import com.vieoffine.standalone.engine.SoundTextAsrEngine;
 import com.vieoffine.standalone.engine.UserVoicesRepository;
+import com.vieoffine.standalone.engine.VideoLinkFetcherService;
 import com.vieoffine.standalone.engine.VieOffineOnnxEngine;
 import com.vieoffine.standalone.engine.WavEncoder;
 import org.springframework.core.io.ClassPathResource;
@@ -66,6 +68,8 @@ public class TtsController {
     private final SoundTextAsrEngine soundTextEngine;
     private final OpusMtOnnxEngine opusMtEngine;
     private final OmniVoiceDesignEngine omniVoiceEngine;
+    private final VideoLinkFetcherService videoLinkFetcherService;
+    private final AiScriptRewriteService aiScriptRewriteService;
     private final ObjectMapper objectMapper;
     private final HttpClient sampleHttpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -80,6 +84,8 @@ public class TtsController {
             SoundTextAsrEngine soundTextEngine,
             OpusMtOnnxEngine opusMtEngine,
             OmniVoiceDesignEngine omniVoiceEngine,
+            VideoLinkFetcherService videoLinkFetcherService,
+            AiScriptRewriteService aiScriptRewriteService,
             ObjectMapper objectMapper
     ) {
         this.voicesRepository = voicesRepository;
@@ -89,6 +95,8 @@ public class TtsController {
         this.soundTextEngine = soundTextEngine;
         this.opusMtEngine = opusMtEngine;
         this.omniVoiceEngine = omniVoiceEngine;
+        this.videoLinkFetcherService = videoLinkFetcherService;
+        this.aiScriptRewriteService = aiScriptRewriteService;
         this.objectMapper = objectMapper;
     }
 
@@ -778,5 +786,97 @@ public class TtsController {
         out.put("speaker_emb", embList);
         out.put("codes", res.refCodes() != null ? res.refCodes() : new long[0][0]);
         return out;
+    }
+
+    // ==================== PRO VIDEO DUBBING STUDIO ENDPOINTS ====================
+
+    public record FetchVideoLinkRequest(String url, String cookieMode) {}
+
+    @GetMapping("/dub/status")
+    public Map<String, Object> dubStudioStatus() {
+        return Map.of(
+                "ai", aiScriptRewriteService.status(),
+                "ytDlpAvailable", videoLinkFetcherService.isYtDlpAvailable(),
+                "hasCookiesFile", videoLinkFetcherService.hasCookiesFile(),
+                "sttAvailable", soundTextEngine.isAvailable(),
+                "denoiserAvailable", denoiserEngine.isAvailable()
+        );
+    }
+
+    @PostMapping(value = "/dub/cookies", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadYtDlpCookies(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng chọn file cookies.txt hợp lệ."));
+        }
+        try {
+            var savedPath = videoLinkFetcherService.saveCookiesFile(file.getBytes());
+            return ResponseEntity.ok(Map.of(
+                    "saved", true,
+                    "hasCookiesFile", true,
+                    "path", savedPath.toString()
+            ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Lỗi lưu cookies.txt: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/dub/fetch-video")
+    public ResponseEntity<?> fetchVideoFromLink(@RequestBody FetchVideoLinkRequest req) {
+        if (req == null || req.url() == null || req.url().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng nhập đường dẫn (URL) video cần tải."));
+        }
+        try {
+            VideoLinkFetcherService.FetchedVideo vid = videoLinkFetcherService.fetchVideo(req.url(), req.cookieMode());
+            String encName = java.net.URLEncoder.encode(vid.fileName(), StandardCharsets.UTF_8).replace("+", "%20");
+            String encTitle = java.net.URLEncoder.encode(vid.title() != null ? vid.title() : vid.fileName(), StandardCharsets.UTF_8).replace("+", "%20");
+            ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(vid.contentType()))
+                    .header("X-Video-Filename", encName)
+                    .header("X-Video-Title", encTitle)
+                    .header("X-Video-Resolver", vid.resolver());
+            if (vid.audioToken() != null && !vid.audioToken().isBlank()) {
+                builder.header("X-Separate-Audio-Token", vid.audioToken());
+            }
+            return builder.body(vid.bytes());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("error", "Không tải được video từ link: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/dub/fetched-audio/{token}")
+    public ResponseEntity<?> getFetchedSeparateAudio(@PathVariable("token") String token) {
+        Optional<VideoLinkFetcherService.CachedAudio> opt = videoLinkFetcherService.consumeCachedAudio(token);
+        if (opt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Không tìm thấy luồng âm thanh tạm thời."));
+        }
+        VideoLinkFetcherService.CachedAudio audio = opt.get();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(audio.contentType()))
+                .body(audio.bytes());
+    }
+
+    @PostMapping("/dub/ai-rewrite")
+    public ResponseEntity<?> rewriteDubbingScriptWithAi(@RequestBody AiScriptRewriteService.RewriteRequest req) {
+        try {
+            AiScriptRewriteService.RewriteResult r = aiScriptRewriteService.rewrite(req);
+            return ResponseEntity.ok(Map.of(
+                    "content", r.content(),
+                    "cleanSrt", r.cleanSrt(),
+                    "providerUsed", r.providerUsed(),
+                    "modelUsed", r.modelUsed(),
+                    "elapsedMs", r.elapsedMs()
+            ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("error", "Lỗi gọi AI viết lại kịch bản: " + e.getMessage()));
+        }
     }
 }
