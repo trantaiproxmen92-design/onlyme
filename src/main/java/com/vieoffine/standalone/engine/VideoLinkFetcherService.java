@@ -136,6 +136,21 @@ public class VideoLinkFetcherService {
         separateAudioCache.entrySet().removeIf(e -> now - e.getValue().createdAtMs() > AUDIO_CACHE_TTL_MS);
     }
 
+    private static final Pattern BILIBILI_LOCALE_VIDEO_PATTERN = Pattern.compile(
+            "^(https?://(?:www\\.|m\\.)?bilibili\\.com)/[a-z]{2}(?:-[a-z]{2,4})?/(video/.*)$",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    static String normalizeVideoUrl(String url) {
+        if (url == null) return "";
+        String u = url.trim();
+        Matcher m = BILIBILI_LOCALE_VIDEO_PATTERN.matcher(u);
+        if (m.matches()) {
+            return m.group(1) + "/" + m.group(2);
+        }
+        return u;
+    }
+
     public FetchedVideo fetchVideo(String rawUrl) throws Exception {
         return fetchVideo(rawUrl, "auto");
     }
@@ -145,7 +160,7 @@ public class VideoLinkFetcherService {
         if (rawUrl == null || rawUrl.isBlank()) {
             throw new IllegalArgumentException("Vui lòng nhập đường dẫn (URL) video.");
         }
-        String cleanUrl = rawUrl.trim();
+        String cleanUrl = normalizeVideoUrl(rawUrl.trim());
         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
             cleanUrl = "https://" + cleanUrl;
         }
@@ -181,7 +196,8 @@ public class VideoLinkFetcherService {
 
         // Nếu yt-dlp đã chạy trên YouTube/Bilibili/Facebook mà lỗi -> trả đúng nguyên nhân thực tế từ yt-dlp!
         if (ytDlpError != null && (host.contains("youtube.com") || host.contains("youtu.be")
-                || host.contains("bilibili.com") || host.contains("facebook.com") || host.contains("fb.watch"))) {
+                || host.contains("bilibili.com") || host.contains("bilibili.tv")
+                || host.contains("facebook.com") || host.contains("fb.watch"))) {
             throw new IllegalArgumentException(ytDlpError.getMessage());
         }
 
@@ -343,6 +359,7 @@ public class VideoLinkFetcherService {
                 List<String> cmd = new ArrayList<>(List.of(
                         ytDlpBin,
                         "--no-playlist",
+                        "--playlist-items", "1",
                         "--no-warnings",
                         "--print", "title",
                         "--no-simulate"
@@ -368,9 +385,11 @@ public class VideoLinkFetcherService {
             }
 
             // TRƯỜNG HỢP B1: Không có ffmpeg -> thử tải luồng đơn gộp sẵn (TikTok, Facebook, Bilibili, Vimeo...)
+            clearDirectoryFiles(tempDir);
             List<String> singleCmd = new ArrayList<>(List.of(
                     ytDlpBin,
                     "--no-playlist",
+                    "--playlist-items", "1",
                     "--no-warnings",
                     "--print", "title",
                     "--no-simulate"
@@ -389,12 +408,13 @@ public class VideoLinkFetcherService {
                 }
             }
 
-            // TRƯỜNG HỢP B2: YouTube DASH tách riêng hình & tiếng và máy chưa cài ffmpeg ->
+            // TRƯỜNG HỢP B2: YouTube/Bilibili DASH tách riêng hình & tiếng và máy chưa cài ffmpeg ->
             // tải đồng thời cả 2 luồng (MP4 H.264 720p + WebM/M4A Audio) trong 1 lần gọi duy nhất!
             clearDirectoryFiles(tempDir);
             List<String> dualCmd = new ArrayList<>(List.of(
                     ytDlpBin,
                     "--no-playlist",
+                    "--playlist-items", "1",
                     "--no-warnings",
                     "--print", "title",
                     "--no-simulate"
