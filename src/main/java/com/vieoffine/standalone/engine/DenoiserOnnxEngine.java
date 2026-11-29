@@ -35,10 +35,12 @@ public class DenoiserOnnxEngine {
 
     private final String configuredOnnxDir;
     private final int ortThreads;
+    private final OnnxHardwareManager hardwareManager;
     private final Object lock = new Object();
 
     private OrtEnvironment env;
     private OrtSession session;
+    private OrtSession.SessionOptions ortOpts;
     private Path resolvedPath;
 
     // Precomputed Hann window + Bluestein chirp tables
@@ -49,9 +51,11 @@ public class DenoiserOnnxEngine {
     private final double[] bFftIm = new double[BLUESTEIN_M];
 
     public DenoiserOnnxEngine(
+            OnnxHardwareManager hardwareManager,
             @Value("${vieoffine.onnx.dir:models/vieoffine}") String configuredOnnxDir,
             @Value("${vieoffine.ort.threads:4}") int ortThreads
     ) {
+        this.hardwareManager = hardwareManager;
         this.configuredOnnxDir = configuredOnnxDir;
         this.ortThreads = ortThreads;
         initTables();
@@ -90,25 +94,41 @@ public class DenoiserOnnxEngine {
             }
             resolvedPath = candidate;
             env = OrtEnvironment.getEnvironment();
-            OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
-            opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-            opts.setInterOpNumThreads(1);
-            int threads = ortThreads > 0 ? ortThreads : Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
-            opts.setIntraOpNumThreads(threads);
-            session = env.createSession(resolvedPath.toString(), opts);
-            log.info("✅ Đã nạp AI Denoiser 48kHz từ {} ({} threads)", resolvedPath, threads);
-        } catch (Exception e) {
-            log.warn("Không nạp được denoiser.onnx: {}", e.getMessage());
+            loadSession();
+            log.info("✅ Đã nạp AI Denoiser 48kHz từ {} ({})", resolvedPath, hardwareManager.getActiveDevice("denoiser"));
+        } catch (Throwable t) {
+            log.warn("Không nạp được denoiser.onnx — tính năng lọc tạp âm AI sẽ tạm ẩn: {}", t.getMessage(), t);
             session = null;
+        }
+    }
+
+    private void loadSession() throws Exception {
+        if (resolvedPath == null) return;
+        int threads = ortThreads > 0 ? ortThreads : Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
+        OnnxHardwareManager.SessionBundle b = hardwareManager.createSession(env, resolvedPath, threads, "denoiser", false);
+        this.session = b.session();
+        this.ortOpts = b.options();
+    }
+
+    public void reloadSessions() throws Exception {
+        synchronized (lock) {
+            close();
+            if (resolvedPath != null && env != null) {
+                loadSession();
+            }
         }
     }
 
     @PreDestroy
     public void close() {
-        if (session != null) {
-            try {
-                session.close();
-            } catch (Exception ignored) {
+        synchronized (lock) {
+            if (session != null) {
+                try { session.close(); } catch (Exception ignored) {}
+                session = null;
+            }
+            if (ortOpts != null) {
+                try { ortOpts.close(); } catch (Exception ignored) {}
+                ortOpts = null;
             }
         }
     }

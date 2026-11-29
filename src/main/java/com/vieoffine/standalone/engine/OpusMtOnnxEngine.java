@@ -39,21 +39,28 @@ public class OpusMtOnnxEngine {
 
     private final String configuredDir;
     private final int ortThreads;
+    private final OnnxHardwareManager hardwareManager;
     private final ObjectMapper mapper = new ObjectMapper();
     private final Object lock = new Object();
 
     private OrtEnvironment env;
     private OrtSession encoderSession;
     private OrtSession decoderSession;
+    private OrtSession.SessionOptions encOpts;
+    private OrtSession.SessionOptions decOpts;
+    private Path encPath;
+    private Path decPath;
 
     private String[] idToPiece;
     private Map<String, PieceScore> pieceToScore;
     private int maxPieceLen = 1;
 
     public OpusMtOnnxEngine(
+            OnnxHardwareManager hardwareManager,
             @Value("${vieoffine.translate.dir:models/translate}") String configuredDir,
             @Value("${vieoffine.ort.threads:4}") int ortThreads
     ) {
+        this.hardwareManager = hardwareManager;
         this.configuredDir = configuredDir;
         this.ortThreads = ortThreads;
     }
@@ -67,8 +74,8 @@ public class OpusMtOnnxEngine {
                 log.info("Không tìm thấy model dịch Offline (models/translate) — dịch AI Offline tạm ẩn.");
                 return;
             }
-            Path encPath = dir.resolve("encoder_model_quantized.onnx");
-            Path decPath = dir.resolve("decoder_model_merged_quantized.onnx");
+            this.encPath = dir.resolve("encoder_model_quantized.onnx");
+            this.decPath = dir.resolve("decoder_model_merged_quantized.onnx");
             Path tokPath = dir.resolve("tokenizer.json");
             if (!Files.isRegularFile(encPath) || !Files.isRegularFile(decPath) || !Files.isRegularFile(tokPath)) {
                 log.warn("Thiếu file model dịch trong {}", dir);
@@ -78,17 +85,32 @@ public class OpusMtOnnxEngine {
             loadUnigramTokenizer(tokPath);
 
             this.env = OrtEnvironment.getEnvironment();
-            OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
-            opts.setIntraOpNumThreads(Math.max(1, ortThreads));
-            opts.setInterOpNumThreads(1);
-            opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-
-            this.encoderSession = env.createSession(encPath.toString(), opts);
-            this.decoderSession = env.createSession(decPath.toString(), opts);
-            log.info("✓ Đã nạp thành công AI Dịch Anh→Việt 100% Offline (opus-mt-en-vi ONNX) từ {}", dir);
+            loadSessions();
+            log.info("✓ Đã nạp thành công AI Dịch Anh→Việt 100% Offline (opus-mt-en-vi ONNX) từ {} ({})",
+                    dir, hardwareManager.getActiveDevice("translate"));
         } catch (Exception e) {
             log.warn("Không thể nạp OpusMtOnnxEngine: {}", e.getMessage());
             closeQuietly();
+        }
+    }
+
+    private void loadSessions() throws Exception {
+        if (encPath == null || decPath == null || env == null) return;
+        int threads = Math.max(1, ortThreads);
+        OnnxHardwareManager.SessionBundle bEnc = hardwareManager.createSession(env, encPath, threads, "translate", false);
+        this.encoderSession = bEnc.session();
+        this.encOpts = bEnc.options();
+        OnnxHardwareManager.SessionBundle bDec = hardwareManager.createSession(env, decPath, threads, "translate", false);
+        this.decoderSession = bDec.session();
+        this.decOpts = bDec.options();
+    }
+
+    public void reloadSessions() throws Exception {
+        synchronized (lock) {
+            closeQuietly();
+            if (encPath != null && decPath != null && env != null) {
+                loadSessions();
+            }
         }
     }
 
@@ -100,8 +122,12 @@ public class OpusMtOnnxEngine {
     private void closeQuietly() {
         try { if (encoderSession != null) encoderSession.close(); } catch (Exception ignored) {}
         try { if (decoderSession != null) decoderSession.close(); } catch (Exception ignored) {}
+        try { if (encOpts != null) encOpts.close(); } catch (Exception ignored) {}
+        try { if (decOpts != null) decOpts.close(); } catch (Exception ignored) {}
         encoderSession = null;
         decoderSession = null;
+        encOpts = null;
+        decOpts = null;
     }
 
     public boolean isAvailable() {

@@ -48,6 +48,9 @@ public class AuthController {
     public Map<String, Object> me(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         Object user = session != null ? session.getAttribute(AuthService.SESSION_USER_KEY) : null;
+        if (user == null && !authService.isAuthEnabled()) {
+            user = authService.defaultLocalUser();
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("authenticated", user != null);
         if (user != null) {

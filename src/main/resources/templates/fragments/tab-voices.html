@@ -59,6 +59,10 @@
         </div>
         <div class="row" style="margin-bottom:10px;">
             <input id="denoiseFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg" style="max-width:340px;">
+            <label class="gpu-toggle-pill" title="Tăng tốc lọc tạp âm AI 48kHz (denoiser.onnx) bằng GPU">
+                <input id="denoiseGpuToggle" type="checkbox" class="gpu-engine-toggle" data-gpu-engines="denoiser">
+                <span>⚡ Dùng GPU lọc AI</span>
+            </label>
             <button id="denoiseRunBtn" type="button" class="btn-primary">✨ Lọc tạp âm AI</button>
             <button id="denoiseDownloadBtn" type="button" class="btn-success" style="display:none;">⬇ Tải file sạch (48 kHz WAV)</button>
         </div>

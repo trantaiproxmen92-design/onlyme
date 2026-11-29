@@ -6,6 +6,7 @@ import com.vieoffine.standalone.engine.AiScriptRewriteService;
 import com.vieoffine.standalone.engine.AudioProcessor;
 import com.vieoffine.standalone.engine.DenoiserOnnxEngine;
 import com.vieoffine.standalone.engine.OmniVoiceDesignEngine;
+import com.vieoffine.standalone.engine.OnnxHardwareManager;
 import com.vieoffine.standalone.engine.OpusMtOnnxEngine;
 import com.vieoffine.standalone.engine.PiperOnnxEngine;
 import com.vieoffine.standalone.engine.SoundEffectSynthesizer;
@@ -48,6 +49,7 @@ public class TtsController {
             String voice,
             Double temperature,
             String style,
+            String engine,
             CustomVoicePayload customVoice
     ) {}
 
@@ -68,6 +70,7 @@ public class TtsController {
     private final SoundTextAsrEngine soundTextEngine;
     private final OpusMtOnnxEngine opusMtEngine;
     private final OmniVoiceDesignEngine omniVoiceEngine;
+    private final OnnxHardwareManager hardwareManager;
     private final VideoLinkFetcherService videoLinkFetcherService;
     private final AiScriptRewriteService aiScriptRewriteService;
     private final ObjectMapper objectMapper;
@@ -84,6 +87,7 @@ public class TtsController {
             SoundTextAsrEngine soundTextEngine,
             OpusMtOnnxEngine opusMtEngine,
             OmniVoiceDesignEngine omniVoiceEngine,
+            OnnxHardwareManager hardwareManager,
             VideoLinkFetcherService videoLinkFetcherService,
             AiScriptRewriteService aiScriptRewriteService,
             ObjectMapper objectMapper
@@ -95,6 +99,7 @@ public class TtsController {
         this.soundTextEngine = soundTextEngine;
         this.opusMtEngine = opusMtEngine;
         this.omniVoiceEngine = omniVoiceEngine;
+        this.hardwareManager = hardwareManager;
         this.videoLinkFetcherService = videoLinkFetcherService;
         this.aiScriptRewriteService = aiScriptRewriteService;
         this.objectMapper = objectMapper;
@@ -176,53 +181,161 @@ public class TtsController {
             ClassPathResource res = new ClassPathResource(filename);
             if (!res.exists()) return;
             JsonNode root = objectMapper.readTree(res.getInputStream());
-            JsonNode arr = root.isArray() ? root : (root.has("voices") ? root.path("voices") : root.path("data"));
-            if (!arr.isArray()) return;
-            for (JsonNode n : arr) {
-                String id = firstNonBlank(n, "id", "code", "voice_id");
-                String name = firstNonBlank(n, "name", "display_name", "title");
-                if (name.isEmpty()) name = id;
-                if (name.isEmpty()) continue;
-
-                JsonNode labels = n.path("labels");
-                String gender = firstNonBlank(n, "gender");
-                if (gender.isEmpty() && labels.isObject()) gender = firstNonBlank(labels, "gender");
-                gender = gender.toLowerCase();
-
-                String region = firstNonBlank(n, "region");
-                String accent = labels.isObject() ? firstNonBlank(labels, "accent") : firstNonBlank(n, "accent");
-                String useCase = labels.isObject() ? firstNonBlank(labels, "use_case") : firstNonBlank(n, "use_case");
-                String age = labels.isObject() ? firstNonBlank(labels, "age") : firstNonBlank(n, "age");
-                String category = firstNonBlank(n, "category");
-
-                String rawLang = firstNonBlank(n, "lang", "language", "language_code", "locale");
-                if (rawLang.isEmpty() && labels.isObject()) rawLang = firstNonBlank(labels, "language", "lang");
-                String lang = normalizeLangCode(rawLang, providerKey);
-
-                String desc = firstNonBlank(n, "description");
-                String sampleUrl = firstNonBlank(n, "sampleUrl", "preview_url", "demo", "audio_link", "sample_audio");
-                if (sampleUrl.isEmpty()) {
-                    String rel = firstNonBlank(n, "sampleAudioUrl");
-                    if (!rel.isEmpty()) sampleUrl = "https://api.vieneu.io" + rel;
-                }
-
-                Map<String, Object> item = new java.util.LinkedHashMap<>();
-                item.put("id", id.isEmpty() ? name : id);
-                item.put("name", name);
-                item.put("gender", gender);
-                item.put("region", region);
-                item.put("accent", accent);
-                item.put("useCase", useCase);
-                item.put("age", age);
-                item.put("category", category);
-                item.put("lang", lang);
-                item.put("langRaw", rawLang);
-                item.put("description", desc);
-                item.put("provider", providerKey);
-                item.put("sampleUrl", sampleUrl);
-                out.add(item);
-            }
+            parseCatalogJson(root, providerKey, out);
         } catch (Exception ignored) {}
+    }
+
+    private void parseCatalogJson(JsonNode root, String providerKey, List<Map<String, Object>> out) {
+        if (root == null) return;
+        JsonNode arr = root.isArray() ? root : (root.has("voices") ? root.path("voices") : root.path("data"));
+        if (!arr.isArray()) return;
+        for (JsonNode n : arr) {
+            String id = firstNonBlank(n, "id", "code", "voice_id");
+            String name = firstNonBlank(n, "name", "display_name", "title");
+            if (name.isEmpty()) name = id;
+            if (name.isEmpty()) continue;
+
+            JsonNode labels = n.path("labels");
+            String gender = firstNonBlank(n, "gender");
+            if (gender.isEmpty() && labels.isObject()) gender = firstNonBlank(labels, "gender");
+            gender = gender.toLowerCase();
+
+            String region = firstNonBlank(n, "region");
+            String accent = labels.isObject() ? firstNonBlank(labels, "accent") : firstNonBlank(n, "accent");
+            String useCase = labels.isObject() ? firstNonBlank(labels, "use_case") : firstNonBlank(n, "use_case");
+            String age = labels.isObject() ? firstNonBlank(labels, "age") : firstNonBlank(n, "age");
+            String category = firstNonBlank(n, "category");
+
+            String rawLang = firstNonBlank(n, "lang", "language", "language_code", "locale");
+            if (rawLang.isEmpty() && labels.isObject()) rawLang = firstNonBlank(labels, "language", "lang");
+            String lang = normalizeLangCode(rawLang, providerKey);
+
+            String desc = firstNonBlank(n, "description");
+            String sampleUrl = firstNonBlank(n, "sampleUrl", "preview_url", "demo", "audio_link", "sample_audio");
+            if (sampleUrl.isEmpty()) {
+                String rel = firstNonBlank(n, "sampleAudioUrl");
+                if (!rel.isEmpty()) sampleUrl = "https://api.vieneu.io" + rel;
+            }
+
+            Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("id", id.isEmpty() ? name : id);
+            item.put("name", name);
+            item.put("gender", gender);
+            item.put("region", region);
+            item.put("accent", accent);
+            item.put("useCase", useCase);
+            item.put("age", age);
+            item.put("category", category);
+            item.put("lang", lang);
+            item.put("langRaw", rawLang);
+            item.put("description", desc);
+            item.put("provider", providerKey);
+            item.put("sampleUrl", sampleUrl);
+            out.add(item);
+        }
+    }
+
+    @GetMapping("/voices/catalog/11labs")
+    public ResponseEntity<?> getLive11LabsCatalog(
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "language", required = false) String language,
+            @RequestParam(value = "gender", required = false) String gender,
+            @RequestParam(value = "accent", required = false) String accent,
+            @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "age", required = false) String age
+    ) {
+        return getLiveCatalog("elevenlabs", page, language, gender, accent, category, age);
+    }
+
+    @GetMapping("/voices/catalog/live")
+    public ResponseEntity<?> getLiveCatalog(
+            @RequestParam(value = "catalog", defaultValue = "elevenlabs") String catalog,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "language", required = false) String language,
+            @RequestParam(value = "gender", required = false) String gender,
+            @RequestParam(value = "accent", required = false) String accent,
+            @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "age", required = false) String age
+    ) {
+        String catLower = catalog == null ? "elevenlabs" : catalog.trim().toLowerCase();
+        String apiCatalog;
+        String providerKey;
+        String fallbackFile;
+        switch (catLower) {
+            case "minimax", "mimax" -> {
+                apiCatalog = "minimax";
+                providerKey = "mimax";
+                fallbackFile = "voice-catalog-mimax.json";
+            }
+            case "vbee" -> {
+                apiCatalog = "vbee";
+                providerKey = "vbee";
+                fallbackFile = "voice-catalog-Vbee.json";
+            }
+            default -> {
+                apiCatalog = "elevenlabs";
+                providerKey = "11lab";
+                fallbackFile = "voice-catalog-11lab.json";
+            }
+        }
+
+        int safePage = Math.max(1, page);
+        StringBuilder url = new StringBuilder("https://11labs.id.vn/customer?voice_catalog=")
+                .append(apiCatalog).append("&page=").append(safePage);
+        appendQueryParam(url, "language", language);
+        appendQueryParam(url, "gender", gender);
+        appendQueryParam(url, "accent", accent);
+        appendQueryParam(url, "category", category);
+        appendQueryParam(url, "age", age);
+
+        try {
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url.toString()))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "Mozilla/5.0")
+                    .GET()
+                    .build();
+            HttpResponse<String> resp = sampleHttpClient.send(req, HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8));
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                throw new IllegalStateException("HTTP " + resp.statusCode());
+            }
+            JsonNode root = objectMapper.readTree(resp.body());
+            List<Map<String, Object>> voices = new ArrayList<>();
+            parseCatalogJson(root, providerKey, voices);
+
+            Map<String, Object> result = new java.util.LinkedHashMap<>();
+            result.put("status", "success");
+            result.put("source", "live");
+            result.put("catalog", apiCatalog);
+            result.put("page", root.path("page").asInt(safePage));
+            result.put("hasMore", root.path("has_more").asBoolean(false));
+            result.put("nextPage", root.path("next_page").isNull() ? null : root.path("next_page").asInt());
+            result.put("total", root.path("total").asInt(voices.size()));
+            result.put("count", voices.size());
+            result.put("voices", voices);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            List<Map<String, Object>> fallback = new ArrayList<>();
+            loadCatalogResource(fallbackFile, providerKey, fallback);
+            Map<String, Object> result = new java.util.LinkedHashMap<>();
+            result.put("status", "fallback");
+            result.put("source", "local");
+            result.put("catalog", apiCatalog);
+            result.put("page", 1);
+            result.put("hasMore", false);
+            result.put("total", fallback.size());
+            result.put("count", fallback.size());
+            result.put("voices", fallback);
+            result.put("warning", "Không kết nối được 11labs.id.vn (" + e.getMessage() + "), đang dùng danh sách offline.");
+            return ResponseEntity.ok(result);
+        }
+    }
+
+    private static void appendQueryParam(StringBuilder sb, String key, String val) {
+        if (val == null || val.isBlank()) return;
+        sb.append('&').append(key).append('=')
+                .append(java.net.URLEncoder.encode(val.trim(), java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static String firstNonBlank(JsonNode node, String... keys) {
@@ -254,6 +367,8 @@ public class TtsController {
                 || h.equals("tool.thienphuads.com")
                 || h.equals("api.elevenlabs.io")
                 || h.endsWith(".elevenlabs.io")
+                || h.equals("11labs.id.vn")
+                || h.endsWith(".11labs.id.vn")
                 || h.equals("vbee.vn")
                 || h.endsWith(".vbee.vn")
                 || h.equals("vbee.ai")
@@ -601,7 +716,8 @@ public class TtsController {
                 return ResponseEntity.badRequest().body(Map.of("error", "Văn bản không có nội dung hợp lệ."));
             }
 
-            boolean isPiper = piperEngine.supportsVoice(req.voice());
+            boolean useOmniVoice = "omnivoice".equalsIgnoreCase(req.engine());
+            boolean isPiper = !useOmniVoice && piperEngine.supportsVoice(req.voice());
             UserVoicesRepository.SavedVoice vieVoice = null;
             if (!isPiper) {
                 if (req.customVoice() != null && req.customVoice().speaker_emb() != null && req.customVoice().speaker_emb().length > 0) {
@@ -614,11 +730,11 @@ public class TtsController {
                     );
                 } else {
                     Optional<UserVoicesRepository.SavedVoice> voiceOpt = voicesRepository.findById(req.voice());
-                    if (voiceOpt.isEmpty()) {
+                    if (voiceOpt.isEmpty() && !useOmniVoice) {
                         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                                 .body(Map.of("error", "Không tìm thấy giọng '" + req.voice() + "'"));
                     }
-                    vieVoice = voiceOpt.get();
+                    vieVoice = voiceOpt.orElse(null);
                 }
             }
             String styleKey = (req.style() != null && !req.style().isBlank()) ? req.style().trim().toLowerCase() : "tu_nhien";
@@ -643,6 +759,36 @@ public class TtsController {
                 if (seg.isSfx()) {
                     float[] sfxPcm = SoundEffectSynthesizer.synthesize(seg.value());
                     wavParts.add(WavEncoder.encodePcm16(sfxPcm, SoundEffectSynthesizer.SAMPLE_RATE));
+                } else if (useOmniVoice) {
+                    String omniGender = inferOmniGender(req.voice(), vieVoice);
+                    String omniStyle = switch (styleKey) {
+                        case "doc_truyen" -> "storytelling";
+                        case "kich_tinh" -> "dramatic";
+                        case "buon_cham" -> "calm";
+                        case "vui_ve" -> "cheerful";
+                        case "thi_tham" -> "whisper";
+                        case "tin_tuc" -> "news";
+                        default -> "natural";
+                    };
+                    OmniVoiceDesignEngine.VoiceDesignParams params = new OmniVoiceDesignEngine.VoiceDesignParams(
+                            seg.value(),
+                            "vi",
+                            omniGender,
+                            "middle_aged",
+                            "medium",
+                            omniStyle,
+                            "",
+                            "",
+                            vieVoice != null && vieVoice.description() != null ? vieVoice.description() : "",
+                            1.0,
+                            null,
+                            20,
+                            2.5,
+                            false,
+                            true,
+                            true
+                    );
+                    wavParts.add(omniVoiceEngine.synthesizeDesign(params).wavBytes());
                 } else {
                     byte[] speechWav = isPiper
                             ? piperEngine.synthesizeWav(seg.value(), req.voice())
@@ -660,6 +806,17 @@ public class TtsController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "Lỗi tổng hợp giọng nói: " + e.getMessage()));
         }
+    }
+
+    private static String inferOmniGender(String voiceId, UserVoicesRepository.SavedVoice vieVoice) {
+        String g = vieVoice != null && vieVoice.gender() != null ? vieVoice.gender().trim().toLowerCase() : "";
+        if (g.contains("female") || g.contains("nữ") || g.contains("nu")) return "female";
+        if (g.contains("male") || g.contains("nam")) return "male";
+        String idLow = voiceId != null ? voiceId.toLowerCase() : "";
+        if (idLow.contains("female") || idLow.contains("linh") || idLow.contains("mai") || idLow.contains("huong") || idLow.contains("ngoc")) {
+            return "female";
+        }
+        return "male";
     }
 
     public record OmniVoiceDesignRequest(
@@ -878,5 +1035,84 @@ public class TtsController {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body(Map.of("error", "Lỗi gọi AI viết lại kịch bản: " + e.getMessage()));
         }
+    }
+
+    public record GpuToggleRequest(String engine, Boolean useGpu, Integer deviceId) {}
+
+    @GetMapping("/hardware/status")
+    public Map<String, Object> hardwareStatus() {
+        return buildHardwareStatusMap();
+    }
+
+    @PostMapping("/hardware/gpu")
+    public ResponseEntity<?> toggleHardwareGpu(@RequestBody GpuToggleRequest req) {
+        long t0 = System.currentTimeMillis();
+        if (req == null || req.engine() == null || req.engine().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Thiếu tên engine cần chuyển CPU/GPU."));
+        }
+        if (req.deviceId() != null && req.deviceId() >= 0) {
+            hardwareManager.setGpuDeviceId(req.deviceId());
+        }
+        boolean wantGpu = Boolean.TRUE.equals(req.useGpu());
+        List<String> targets = new ArrayList<>();
+        String raw = req.engine().trim().toLowerCase(java.util.Locale.ROOT);
+        if ("all".equals(raw)) {
+            targets.addAll(OnnxHardwareManager.ENGINE_KEYS);
+        } else {
+            for (String part : raw.split(",")) {
+                String k = part.trim();
+                if (OnnxHardwareManager.ENGINE_KEYS.contains(k) && !targets.contains(k)) {
+                    targets.add(k);
+                }
+            }
+        }
+        if (targets.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Engine không hợp lệ: " + req.engine()));
+        }
+
+        for (String key : targets) {
+            hardwareManager.setGpuPreference(key, wantGpu);
+            try {
+                switch (key) {
+                    case "omnivoice" -> omniVoiceEngine.reloadSessions();
+                    case "vieoffine" -> engine.reloadSessions();
+                    case "denoiser" -> denoiserEngine.reloadSessions();
+                }
+            } catch (Exception e) {
+                hardwareManager.markSessionFailed(key, e.getMessage());
+            }
+        }
+
+        Map<String, Object> res = buildHardwareStatusMap();
+        res.put("elapsedMs", System.currentTimeMillis() - t0);
+        return ResponseEntity.ok(res);
+    }
+
+    private Map<String, Object> buildHardwareStatusMap() {
+        Map<String, Object> engines = new java.util.LinkedHashMap<>();
+        engines.put("omnivoice", buildEngineHwInfo("omnivoice", "OmniVoice FP16", Boolean.TRUE.equals(omniVoiceEngine.getStatus().get("ready"))));
+        engines.put("vieoffine", buildEngineHwInfo("vieoffine", "VieOffine-TTS v3", true));
+        engines.put("denoiser", buildEngineHwInfo("denoiser", "Lọc tạp âm & Tách nhạc BGM", denoiserEngine.isAvailable()));
+
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("gpuAvailable", hardwareManager.isGpuAvailable());
+        out.put("directMlAvailable", hardwareManager.isDirectMlAvailable());
+        out.put("cudaAvailable", hardwareManager.isCudaAvailable());
+        out.put("gpuName", hardwareManager.getGpuName());
+        out.put("gpuDeviceId", hardwareManager.getGpuDeviceId());
+        out.put("availableProviders", hardwareManager.getAvailableProviders());
+        out.put("cpuOnlyEngines", List.of("stt (INT8)", "translate (INT8)", "piper", "silero_vad"));
+        out.put("engines", engines);
+        return out;
+    }
+
+    private Map<String, Object> buildEngineHwInfo(String key, String label, boolean ready) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("label", label);
+        m.put("useGpu", hardwareManager.isGpuEnabled(key));
+        m.put("activeDevice", hardwareManager.getActiveDevice(key));
+        m.put("ready", ready);
+        m.put("lastError", hardwareManager.getLastError(key));
+        return m;
     }
 }

@@ -18,6 +18,7 @@
         <button class="nav-btn" data-tab="separate"><span class="nav-icon">✂️</span>Tách giọng nói</button>
         <button class="nav-btn" data-tab="stt"><span class="nav-icon">📝</span>Giọng nói → Văn bản</button>
         <button class="nav-btn" data-tab="omnivoice"><span class="nav-icon">🎨</span>Thiết kế giọng (OmniVoice)</button>
+        <button class="nav-btn" data-tab="lyric"><span class="nav-icon">🎵</span>Biên tập lời &amp; Phát âm</button>
         <button class="nav-btn" data-tab="voices"><span class="nav-icon">🧬</span>Giọng &amp; Tẩy tạp AI</button>
     </nav>
 
@@ -30,6 +31,16 @@
         <div class="pill-stat"><span>Giọng sẵn sàng:</span><strong id="statVoices">...</strong></div>
         <div class="pill-stat"><span>Truyện đã lưu:</span><strong id="statStories">...</strong></div>
         <div class="pill-stat"><span>Cache WAV:</span><strong id="statCache">...</strong></div>
+        <div class="pill-stat" style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); flex-direction:column; align-items:stretch; gap:5px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <span>🎮 Tăng tốc GPU:</span>
+                <strong id="statGpuBadge" style="font-size:0.74rem; color:#94a3b8;">Đang kiểm tra...</strong>
+            </div>
+            <div id="sidebarGpuControls" style="display:none; gap:5px;">
+                <button id="gpuEnableAllBtn" type="button" class="btn-success btn-sm" style="flex:1; padding:3px 6px; font-size:0.72rem;" title="Bật GPU tăng tốc cho tất cả engine AI hỗ trợ">⚡ Bật GPU tất cả</button>
+                <button id="gpuDisableAllBtn" type="button" class="btn-secondary btn-sm" style="padding:3px 7px; font-size:0.72rem;" title="Chuyển toàn bộ engine AI về CPU">CPU</button>
+            </div>
+        </div>
     </div>
 </aside>
 </body>

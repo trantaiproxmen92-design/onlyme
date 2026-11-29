@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VieOffine TTS Studio — Java 17 Standalone</title>
-    <link rel="stylesheet" th:href="@{/css/app.css(v='20261124f')}">
+    <link rel="stylesheet" th:href="@{/css/app.css(v='20261129a')}">
     <script th:src="@{/js/pako.min.js}"></script>
     <script th:src="@{/js/reading-page.js(v='20261124f')}"></script>
 </head>
@@ -26,6 +26,7 @@
         <div th:replace="~{fragments/tab-separate :: tabSeparate}"></div>
         <div th:replace="~{fragments/tab-stt :: tabStt}"></div>
         <div th:replace="~{fragments/tab-omnivoice :: tabOmnivoice}"></div>
+        <div th:replace="~{fragments/tab-lyric :: tabLyric}"></div>
         <div th:replace="~{fragments/tab-voices :: tabVoices}"></div>
         <div th:replace="~{fragments/xianxia-footer :: xianxiaFooter}"></div>
     </main>
@@ -35,5 +36,6 @@
 
 <script th:src="@{/js/app.js(v='20261124f')}"></script>
 <script th:src="@{/js/dub-studio.js(v='20261124f')}"></script>
+<script th:src="@{/js/lyric-studio.js(v='20261129a')}"></script>
 </body>
 </html>

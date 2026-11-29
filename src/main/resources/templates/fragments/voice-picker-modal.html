@@ -80,6 +80,24 @@
             </div>
         </div>
 
+        <!-- Bộ lọc API trực tiếp 11Lab (Ngôn ngữ, Giới tính, Giọng vùng, Danh mục, Độ tuổi) -->
+        <div id="vp11LabFilterBox" style="display:none; margin-bottom:10px;">
+            <div class="tts-voice-filters">
+                <label>Ngôn ngữ<select class="tts-select" id="ttsVoiceLanguage" title=""><option value="">Tất cả</option><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh</option><option value="zh">Tiếng Trung</option><option value="ja">Tiếng Nhật</option><option value="ko">Tiếng Hàn</option><option value="fr">Tiếng Pháp</option><option value="de">Tiếng Đức</option><option value="es">Tiếng Tây Ban Nha</option><option value="pt">Tiếng Bồ Đào Nha</option><option value="ru">Tiếng Nga</option><option value="it">Tiếng Ý</option><option value="th">Tiếng Thái</option><option value="id">Tiếng Indonesia</option><option value="ar">Tiếng Ả Rập</option><option value="hi">Tiếng Hindi</option></select></label>
+                <label>Giới tính<select class="tts-select" id="ttsVoiceGender" title=""><option value="">Tất cả</option><option value="female">Nữ</option><option value="male">Nam</option></select></label>
+                <label>Giọng vùng<select class="tts-select" id="ttsVoiceAccent" title=""><option value="">Tất cả</option><option value="american">American</option><option value="british">British</option><option value="australian">Australian</option><option value="canadian">Canadian</option><option value="indian">Indian</option><option value="vietnamese">Vietnamese</option></select></label>
+                <label>Danh mục<select class="tts-select" id="ttsVoiceCategory" title=""><option value="">Tất cả</option><option value="professional">Professional</option><option value="narrative_story">Kể chuyện</option><option value="conversational">Hội thoại</option><option value="entertainment">Giải trí</option></select></label>
+                <label>Độ tuổi<select class="tts-select" id="ttsVoiceAge" title=""><option value="">Tất cả</option><option value="young">Trẻ</option><option value="middle_aged">Trung niên</option><option value="old">Lớn tuổi</option></select></label>
+            </div>
+            <div id="vp11LabPageBar" style="display:none; align-items:center; justify-content:space-between; gap:8px; margin-top:6px;">
+                <span id="vp11LabPageInfo" style="font-size:0.78rem; color:#94a3b8;">Trang 1</span>
+                <div style="display:flex; gap:6px;">
+                    <button id="vp11LabPrevBtn" type="button" class="btn-secondary btn-sm">← Trang trước</button>
+                    <button id="vp11LabNextBtn" type="button" class="btn-secondary btn-sm">Trang sau →</button>
+                </div>
+            </div>
+        </div>
+
         <div id="vpStatus" class="status info" style="margin-bottom:8px;"></div>
         <audio id="vpPreviewAudio" style="display:none;"></audio>
 

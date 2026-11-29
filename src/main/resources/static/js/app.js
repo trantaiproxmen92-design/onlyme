@@ -193,15 +193,16 @@
         { id: 'thi_tham', label: '🤫 Dịu nhẹ / Êm ái' }
     ];
 
-    async function fetchTtsWithCache(text, voice, temperature, signal, style = 'tu_nhien') {
+    async function fetchTtsWithCache(text, voice, temperature, signal, style = 'tu_nhien', engineMode = '') {
         const cleanStyle = style || 'tu_nhien';
-        const key = `${voice}|${cleanStyle}|${temperature.toFixed(2)}|${text}`;
+        const cleanEngine = engineMode || document.getElementById('ttsEngineSelect')?.value || 'vieoffine';
+        const key = `${cleanEngine}|${voice}|${cleanStyle}|${temperature.toFixed(2)}|${text}`;
         const localHit = await LocalDB.getAudio(key);
         if (localHit) {
             return { arrayBuffer: localHit, fromCache: true };
         }
 
-        const payload = { text, voice, temperature, style: cleanStyle };
+        const payload = { text, voice, temperature, style: cleanStyle, engine: cleanEngine };
         const voiceObj = voiceMap.get(voice);
         if (voiceObj && voiceObj.speaker_emb && voiceObj.speaker_emb.length) {
             payload.customVoice = {
@@ -233,6 +234,7 @@
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
         const showFx = (tab === 'tts' || tab === 'conv' || tab === 'dub' || tab === 'srt' || tab === 'stories');
         document.getElementById('fxPanel').style.display = showFx ? 'block' : 'none';
+        syncOmniTagButtonsState();
         if (tab === 'voices') refreshCacheStats();
         if (tab === 'dub' && window.VieDubStudio && typeof window.VieDubStudio.onTabActivated === 'function') {
             window.VieDubStudio.onTabActivated();
@@ -270,50 +272,38 @@
         ta.dispatchEvent(new Event('input'));
     }
 
+    function isOmniVoiceSelectedForCurrentTab() {
+        if (activeTab === 'dub') {
+            return (document.getElementById('dubDefaultEngineSelect')?.value || 'vieoffine') === 'omnivoice';
+        }
+        return (document.getElementById('ttsEngineSelect')?.value || 'vieoffine') === 'omnivoice';
+    }
+
+    function syncOmniTagButtonsState() {
+        const isOmni = isOmniVoiceSelectedForCurrentTab();
+        const hint = document.getElementById('omniTagsHint');
+        if (hint) {
+            hint.textContent = isOmni ? '(OmniVoice đang bật)' : '(chỉ chọn được khi dùng OmniVoice)';
+            hint.style.color = isOmni ? '#4ade80' : '#94a3b8';
+        }
+        document.querySelectorAll('#omniTagsGroup .fx-chip.omni-tag').forEach(btn => {
+            btn.disabled = !isOmni;
+            btn.title = isOmni
+                ? `Bấm để chèn ${btn.dataset.insert}`
+                : 'Chỉ chọn được khi bật kiểu đọc OmniVoice';
+        });
+    }
+
     document.querySelectorAll('.fx-chip[data-insert]').forEach(btn => {
-        btn.addEventListener('click', () => insertTagAtCursor(btn.dataset.insert));
+        btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            insertTagAtCursor(btn.dataset.insert);
+        });
     });
 
-    const fxPauseSec = document.getElementById('fxPauseSec');
-    const fxPauseTagLabel = document.getElementById('fxPauseTagLabel');
-    const fxPauseInsert = document.getElementById('fxPauseInsert');
-    if (fxPauseSec && fxPauseInsert) {
-        fxPauseSec.addEventListener('change', () => {
-            if (fxPauseTagLabel) fxPauseTagLabel.textContent = `[${fxPauseSec.value}]`;
-        });
-        fxPauseInsert.addEventListener('click', () => {
-            insertTagAtCursor(`[${fxPauseSec.value}]`);
-        });
-    }
-
-    async function loadSfxChips() {
-        const sfxGroup = document.getElementById('sfxGroup');
-        try {
-            const res = await fetch(`${API_BASE}/api/sfx`);
-            if (!res.ok) return;
-            const list = await res.json();
-            for (const item of list) {
-                const chip = document.createElement('span');
-                chip.className = 'fx-chip';
-                chip.title = `Bấm để chèn ${item.tag} (${item.label})`;
-                chip.innerHTML = `<span>${item.icon} ${item.tag}</span>`;
-                chip.addEventListener('click', () => insertTagAtCursor(item.tag));
-
-                const play = document.createElement('button');
-                play.type = 'button';
-                play.className = 'fx-play';
-                play.textContent = '▶';
-                play.title = `Nghe thử ${item.label}`;
-                play.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    previewAudio.src = `${API_BASE}/api/sfx/preview?tag=${encodeURIComponent(item.tag)}`;
-                    previewAudio.play().catch(() => {});
-                });
-                chip.appendChild(play);
-                sfxGroup.appendChild(chip);
-            }
-        } catch (_) {}
-    }
+    document.getElementById('ttsEngineSelect')?.addEventListener('change', syncOmniTagButtonsState);
+    document.getElementById('dubDefaultEngineSelect')?.addEventListener('change', syncOmniTagButtonsState);
+    syncOmniTagButtonsState();
 
     function setElStatus(el, msg, type = 'info') {
         el.textContent = msg;
@@ -3849,6 +3839,25 @@ Bà nội: Ờ thì... bà nếm thử một miếng. [cười]`;
         const countMineEl = document.getElementById('vpCountMine');
         const countFavEl = document.getElementById('vpCountFav');
 
+        const live11Box = document.getElementById('vp11LabFilterBox');
+        const live11Lang = document.getElementById('ttsVoiceLanguage');
+        const live11Gender = document.getElementById('ttsVoiceGender');
+        const live11Accent = document.getElementById('ttsVoiceAccent');
+        const live11Category = document.getElementById('ttsVoiceCategory');
+        const live11Age = document.getElementById('ttsVoiceAge');
+        const live11PageBar = document.getElementById('vp11LabPageBar');
+        const live11PageInfo = document.getElementById('vp11LabPageInfo');
+        const live11PrevBtn = document.getElementById('vp11LabPrevBtn');
+        const live11NextBtn = document.getElementById('vp11LabNextBtn');
+
+        const LIVE_PROVIDERS = { '11lab': 'elevenlabs', 'mimax': 'minimax', 'vbee': 'vbee' };
+        const liveCatalogState = {
+            '11lab': { items: [], page: 1, hasMore: false, total: 0, loaded: false, label: '11Lab' },
+            'mimax': { items: [], page: 1, hasMore: false, total: 0, loaded: false, label: 'Minimax' },
+            'vbee':  { items: [], page: 1, hasMore: false, total: 0, loaded: false, label: 'Vbee' }
+        };
+        let liveReqSeq = 0;
+
         const AVATAR_COLORS = ['#7c3aed', '#2563eb', '#0891b2', '#059669', '#d97706', '#dc2626', '#db2777', '#4f46e5'];
         const POPULAR_TAGS = [
             'Kể chuyện', 'Tự nhiên', 'Tin tức', 'Trẻ trung', 'Nhanh', 'Cảm xúc',
@@ -3940,7 +3949,11 @@ Bà nội: Ờ thì... bà nếm thử một miếng. [cười]`;
             }
 
             // 2. Giọng mở rộng từ catalog (VieOffine + 11Lab + Mimax + Vbee)
-            for (const c of voiceCatalog) {
+            const liveState = LIVE_PROVIDERS[activeTabKey] ? liveCatalogState[activeTabKey] : null;
+            const catalogSource = (liveState && liveState.loaded)
+                ? voiceCatalog.filter(c => (c.provider || '').toLowerCase() !== activeTabKey).concat(liveState.items)
+                : voiceCatalog;
+            for (const c of catalogSource) {
                 const name = (c.name || c.id || '').trim();
                 const prov = (c.provider || 'vieoffine').toLowerCase();
                 const key = prov + '|' + name.toLowerCase();
@@ -4188,15 +4201,88 @@ Bà nội: Ờ thì... bà nếm thử một miếng. [cười]`;
             });
         }
 
+        function updateLiveFilterVisibility() {
+            const st = LIVE_PROVIDERS[activeTabKey] ? liveCatalogState[activeTabKey] : null;
+            const isLive = Boolean(st);
+            if (live11Box) live11Box.style.display = isLive ? 'block' : 'none';
+            if (live11PageBar) {
+                live11PageBar.style.display = (isLive && (st.page > 1 || st.hasMore)) ? 'flex' : 'none';
+            }
+            if (live11PageInfo && st) {
+                live11PageInfo.textContent = `Trang ${st.page}${st.total ? ` · Tổng ${st.total} giọng` : ''}`;
+            }
+            if (live11PrevBtn && st) live11PrevBtn.disabled = st.page <= 1;
+            if (live11NextBtn && st) live11NextBtn.disabled = !st.hasMore;
+        }
+
+        async function fetchLiveCatalog(tabKey = activeTabKey, page = 1) {
+            const apiCatalog = LIVE_PROVIDERS[tabKey];
+            const st = liveCatalogState[tabKey];
+            if (!apiCatalog || !st) return;
+
+            const seq = ++liveReqSeq;
+            st.page = Math.max(1, page);
+            const params = new URLSearchParams();
+            params.set('catalog', apiCatalog);
+            params.set('page', String(st.page));
+            if (live11Lang?.value) params.set('language', live11Lang.value);
+            if (live11Gender?.value) params.set('gender', live11Gender.value);
+            if (live11Accent?.value) params.set('accent', live11Accent.value);
+            if (live11Category?.value) params.set('category', live11Category.value);
+            if (live11Age?.value) params.set('age', live11Age.value);
+
+            setElStatus(statusEl, `⏳ Đang tải danh sách giọng ${st.label} từ 11labs.id.vn...`, 'info');
+            try {
+                const res = await fetch(`${API_BASE}/api/voices/catalog/live?${params.toString()}`);
+                const data = await res.json();
+                if (seq !== liveReqSeq) return;
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+                st.items = Array.isArray(data.voices) ? data.voices : [];
+                st.hasMore = Boolean(data.hasMore);
+                st.total = Number(data.total || st.items.length || 0);
+                st.loaded = true;
+
+                if (data.warning) {
+                    setElStatus(statusEl, `⚠️ ${data.warning}`, 'info');
+                } else {
+                    setElStatus(statusEl, `✅ Đã tải ${st.items.length} giọng ${st.label} (Tổng: ${st.total}, Trang ${st.page}).`, 'ok');
+                }
+            } catch (err) {
+                if (seq !== liveReqSeq) return;
+                setElStatus(statusEl, `❌ Không tải được API ${st.label}: ${err.message}`, 'error');
+            }
+            updateLiveFilterVisibility();
+            renderList();
+        }
+
+        [live11Lang, live11Gender, live11Accent, live11Category, live11Age].forEach(sel => {
+            sel?.addEventListener('change', () => {
+                if (LIVE_PROVIDERS[activeTabKey]) fetchLiveCatalog(activeTabKey, 1);
+            });
+        });
+        live11PrevBtn?.addEventListener('click', () => {
+            const st = liveCatalogState[activeTabKey];
+            if (st && st.page > 1) fetchLiveCatalog(activeTabKey, st.page - 1);
+        });
+        live11NextBtn?.addEventListener('click', () => {
+            const st = liveCatalogState[activeTabKey];
+            if (st && st.hasMore) fetchLiveCatalog(activeTabKey, st.page + 1);
+        });
+
         function open(opts = {}) {
             currentVoiceId = opts.currentVoiceId || '';
             onSelectCb = opts.onSelect || null;
             renderLimit = 80;
             setElStatus(statusEl, '', 'info');
+            updateLiveFilterVisibility();
             renderTagChips();
             renderList();
             modal.classList.add('open');
             searchIn.focus();
+            if (LIVE_PROVIDERS[activeTabKey]) {
+                fetchLiveCatalog(activeTabKey, liveCatalogState[activeTabKey].page || 1);
+            }
         }
 
         function close() {
@@ -4212,7 +4298,11 @@ Bà nội: Ờ thì... bà nếm thử một miếng. [cười]`;
                 activeTabKey = btn.dataset.vptab;
                 renderLimit = 80;
                 document.querySelectorAll('.vp-tab').forEach(b => b.classList.toggle('active', b === btn));
+                updateLiveFilterVisibility();
                 renderList();
+                if (LIVE_PROVIDERS[activeTabKey]) {
+                    fetchLiveCatalog(activeTabKey, 1);
+                }
             });
         });
 
@@ -6076,9 +6166,155 @@ document.getElementById('flFont').addEventListener('input', function(e){
         await loadVoices();
     });
 
+    // ==================== HARDWARE GPU ACCELERATION CONTROLLER ====================
+    const HardwareGpuController = (() => {
+        const badgeEl = document.getElementById('statGpuBadge');
+        const sidebarControls = document.getElementById('sidebarGpuControls');
+        const enableAllBtn = document.getElementById('gpuEnableAllBtn');
+        const disableAllBtn = document.getElementById('gpuDisableAllBtn');
+        let lastHwState = null;
+
+        function resolveKeysForToggle(cb) {
+            const dyn = cb.dataset.gpuDynamic;
+            if (dyn === 'tts') {
+                return [document.getElementById('ttsEngineSelect')?.value === 'omnivoice' ? 'omnivoice' : 'vieoffine'];
+            }
+            if (dyn === 'dub') {
+                return [document.getElementById('dubDefaultEngineSelect')?.value === 'omnivoice' ? 'omnivoice' : 'vieoffine'];
+            }
+            const raw = cb.dataset.gpuEngines || '';
+            return raw.split(',').map(s => s.trim()).filter(Boolean);
+        }
+
+        function showTabGpuNotice(msg, type = 'ok') {
+            const statusMap = {
+                tts: 'ttsStatus',
+                dub: 'dubStep3Status',
+                stt: 'sttVideoStatus',
+                separate: 'sepStatus',
+                omnivoice: 'ovDesignStatus',
+                voices: 'denoiseStatus'
+            };
+            const el = document.getElementById(statusMap[activeTab] || 'ttsStatus');
+            if (el) setElStatus(el, msg, type);
+        }
+
+        function applyUi(hw) {
+            if (!hw) return;
+            lastHwState = hw;
+            const gpuOk = Boolean(hw.gpuAvailable);
+            const engines = hw.engines || {};
+            const engineTotal = Math.max(1, Object.keys(engines).length);
+            const activeGpuCount = Object.values(engines).filter(e => (e.activeDevice || '').includes('GPU')).length;
+
+            if (badgeEl) {
+                if (gpuOk) {
+                    const shortName = (hw.gpuName || 'GPU').split(',')[0].replace(/^NVIDIA\s+GeForce\s+/i, '');
+                    badgeEl.textContent = activeGpuCount > 0 ? `🟢 ${shortName} (${activeGpuCount}/${engineTotal})` : `⚡ ${shortName} (CPU)`;
+                    badgeEl.style.color = activeGpuCount > 0 ? '#4ade80' : '#f0c964';
+                    badgeEl.title = `Providers: ${(hw.availableProviders || []).join(', ')} · GPU: ${hw.gpuName || 'N/A'}`;
+                } else {
+                    badgeEl.textContent = 'CPU only';
+                    badgeEl.style.color = '#94a3b8';
+                    badgeEl.title = `Không phát hiện GPU Execution Provider (${(hw.availableProviders || []).join(', ')})`;
+                }
+            }
+            if (sidebarControls) {
+                sidebarControls.style.display = gpuOk ? 'flex' : 'none';
+            }
+
+            document.querySelectorAll('.gpu-engine-toggle').forEach(cb => {
+                const keys = resolveKeysForToggle(cb);
+                cb.disabled = !gpuOk;
+                if (!gpuOk) {
+                    cb.checked = false;
+                    return;
+                }
+                const allActiveGpu = keys.length > 0 && keys.every(k => {
+                    const info = engines[k];
+                    return info && ((info.activeDevice || '').includes('GPU') || info.useGpu);
+                });
+                cb.checked = allActiveGpu;
+                const devSummary = keys.map(k => `${engines[k]?.label || k}: ${engines[k]?.activeDevice || 'CPU'}`).join(' · ');
+                const pill = cb.closest('.gpu-toggle-pill') || cb.closest('label');
+                if (pill) pill.title = devSummary;
+            });
+
+            const ovBadge = document.getElementById('ovEngineBadge');
+            if (ovBadge && engines.omnivoice && engines.omnivoice.ready) {
+                const dev = engines.omnivoice.activeDevice || 'CPU';
+                ovBadge.textContent = `🟢 Engine: OmniVoice FP16 (${dev})`;
+            }
+        }
+
+        async function refresh() {
+            try {
+                const res = await fetch(`${API_BASE}/api/hardware/status`);
+                if (!res.ok) return;
+                const hw = await res.json();
+                applyUi(hw);
+            } catch (_) {}
+        }
+
+        async function switchEngineGpu(engineArg, useGpu) {
+            const toggles = Array.from(document.querySelectorAll('.gpu-engine-toggle'));
+            toggles.forEach(t => { t.disabled = true; });
+            if (enableAllBtn) enableAllBtn.disabled = true;
+            if (disableAllBtn) disableAllBtn.disabled = true;
+            showTabGpuNotice(`⏳ Đang nạp lại mô hình ONNX sang ${useGpu ? 'GPU (DirectML)' : 'CPU'}...`, 'info');
+
+            try {
+                const res = await fetch(`${API_BASE}/api/hardware/gpu`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ engine: engineArg, useGpu: Boolean(useGpu), deviceId: 0 })
+                });
+                const hw = await res.json();
+                if (!res.ok) throw new Error(hw.error || `HTTP ${res.status}`);
+                applyUi(hw);
+
+                const keys = engineArg === 'all' ? Object.keys(hw.engines || {}) : engineArg.split(',').map(s => s.trim());
+                const fallbackErrs = keys.map(k => hw.engines?.[k]?.lastError).filter(Boolean);
+                const sec = ((hw.elapsedMs || 0) / 1000).toFixed(2);
+                if (useGpu && fallbackErrs.length) {
+                    showTabGpuNotice(`⚠️ Một số model tự quay về CPU để đảm bảo tương thích (${fallbackErrs[0]})`, 'info');
+                } else {
+                    const devs = keys.map(k => `${hw.engines?.[k]?.label || k} → ${hw.engines?.[k]?.activeDevice || 'CPU'}`).join(' | ');
+                    showTabGpuNotice(`✅ Đã chuyển thiết bị trong ${sec}s: ${devs}`, 'ok');
+                }
+            } catch (err) {
+                showTabGpuNotice(`❌ Không chuyển được chế độ GPU: ${err.message}`, 'error');
+                if (lastHwState) applyUi(lastHwState);
+            } finally {
+                if (enableAllBtn) enableAllBtn.disabled = false;
+                if (disableAllBtn) disableAllBtn.disabled = false;
+            }
+        }
+
+        document.querySelectorAll('.gpu-engine-toggle').forEach(cb => {
+            cb.addEventListener('change', () => {
+                const keys = resolveKeysForToggle(cb);
+                if (keys.length) switchEngineGpu(keys.join(','), cb.checked);
+            });
+        });
+
+        document.getElementById('ttsEngineSelect')?.addEventListener('change', () => {
+            if (lastHwState) applyUi(lastHwState);
+        });
+        document.getElementById('dubDefaultEngineSelect')?.addEventListener('change', () => {
+            if (lastHwState) applyUi(lastHwState);
+        });
+
+        enableAllBtn?.addEventListener('click', () => switchEngineGpu('all', true));
+        disableAllBtn?.addEventListener('click', () => switchEngineGpu('all', false));
+
+        return { refresh };
+    })();
+
     loadVoices();
     loadVoiceCatalog();
-    loadSfxChips();
+    syncOmniTagButtonsState();
+    HardwareGpuController.refresh();
     loadStories();
     refreshCacheStats();
 })();

@@ -62,12 +62,14 @@
                 <div style="font-size:0.86rem; font-weight:700; color:#7dd3fc; margin-bottom:8px;">📹 1A. Chọn file Video hoặc tải từ Link</div>
                 <div id="dubVideoDropZone" class="srt-dropzone" style="padding:12px 14px; margin-bottom:10px; border-color:rgba(56, 189, 248, 0.4);">
                     <div>
-                        <div style="font-weight:700; font-size:0.88rem;">Kéo thả hoặc chọn Video / Audio cần lồng tiếng</div>
-                        <div id="dubVideoFileMeta" style="font-size:0.78rem; color:var(--muted); margin-top:3px;">Hỗ trợ .mp4, .webm, .mov, .mkv, .mp3, .wav (tối đa 300 MB)</div>
+                        <div style="font-weight:700; font-size:0.88rem;">Kéo thả hoặc chọn 1 Video / cả Folder nhiều Video</div>
+                        <div id="dubVideoFileMeta" style="font-size:0.78rem; color:var(--muted); margin-top:3px;">Hỗ trợ .mp4, .webm, .mov, .mkv, .mp3, .wav (tối đa 300 MB/file)</div>
                     </div>
-                    <div>
-                        <input id="dubVideoFileInput" type="file" accept="video/*,audio/*" style="display:none;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <input id="dubVideoFileInput" type="file" accept="video/*,audio/*" multiple style="display:none;">
+                        <input id="dubFolderInput" type="file" webkitdirectory directory multiple style="display:none;">
                         <button id="dubPickVideoBtn" type="button" class="btn-primary btn-sm">📁 Chọn Video</button>
+                        <button id="dubPickFolderBtn" type="button" class="btn-secondary btn-sm" title="Chọn cả thư mục chứa nhiều video để nhận diện &amp; lồng tiếng hàng loạt">📂 Chọn Folder</button>
                     </div>
                 </div>
 
@@ -123,14 +125,33 @@
                         <input id="dubExtractBgmCb" type="checkbox" checked>
                         <span>🎵 Tách giữ nhạc nền &amp; SFX gốc (AI)</span>
                     </label>
+                    <label title="Tăng tốc tách nhạc nền BGM &amp; lọc tạp âm 48kHz bằng GPU DirectML (nhận diện STT INT8 chạy tối ưu trên CPU)">
+                        <input id="dubStep1GpuCb" type="checkbox" class="gpu-engine-toggle" data-gpu-engines="denoiser">
+                        <span>⚡ Dùng GPU tách nhạc nền BGM (AI)</span>
+                    </label>
                 </div>
 
-                <div class="row" style="margin-top:10px; margin-bottom:0;">
-                    <button id="dubRunSttBtn" type="button" class="btn-primary" style="width:100%; justify-content:center;">
-                        ⚡ 1. Nhận diện Giọng nói &amp; Thời gian → Viết thành .SRT &amp; Tạo Prompt AI
+                <div class="row" style="margin-top:10px; margin-bottom:0; gap:8px; flex-wrap:wrap;">
+                    <button id="dubRunSttBtn" type="button" class="btn-primary" style="flex:1; min-width:210px; justify-content:center;">
+                        ⚡ 1. Nhận diện Giọng nói &amp; Thời gian (Video đang chọn)
+                    </button>
+                    <button id="dubBatchSttBtn" type="button" class="btn-success" style="display:none; flex:1; min-width:210px; justify-content:center;" title="Tự động nhận diện giọng nói &amp; tạo .SRT cho toàn bộ các video trong danh sách hàng loạt">
+                        ⚡ Nhận diện Giọng Hàng Loạt (<span id="dubBatchSttCount">0</span> video)
                     </button>
                 </div>
             </div>
+        </div>
+
+        <!-- Danh sách hàng loạt Video đã nạp ở Bước 1 -->
+        <div id="dubBatchQueueBox" class="dub-batch-queue-box" style="display:none; margin-bottom:10px;">
+            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                <div style="font-size:0.84rem; font-weight:700; color:#f5d061;">
+                    📚 Hàng đợi Video Lồng Tiếng (<span id="dubBatchTotalCount">0</span> video)
+                    <small style="font-weight:400; color:var(--muted); margin-left:6px;">Bấm vào từng video để xem/chỉnh riêng</small>
+                </div>
+                <button id="dubClearBatchQueueBtn" type="button" class="btn-secondary btn-sm" style="padding:3px 9px; font-size:0.74rem; color:#fca5a5;">🗑 Xoá hàng đợi</button>
+            </div>
+            <div id="dubBatchQueueList" class="dub-batch-queue-list"></div>
         </div>
 
         <div id="dubStep1ProgressWrap" class="srt-progress-wrap">
@@ -156,6 +177,9 @@
                 <button type="button" class="btn-primary btn-sm dub-goto-step-btn" data-goto-step="3">Bước 3: Timeline &amp; Giọng →</button>
             </div>
         </div>
+
+        <!-- Hàng chọn Video trong lô (khi có nhiều video) -->
+        <div id="dubStep2BatchBar" class="dub-video-switcher-bar" style="display:none; margin-bottom:10px;"></div>
 
         <!-- Hàng chọn nhanh Phong cách (đồng bộ 2 chiều với hộp chọn Phong cách bên dưới) -->
         <div style="margin-bottom:10px;">
@@ -289,6 +313,8 @@
                     <button id="dubCopyAndOpenGeminiBtn" type="button" class="btn-secondary btn-sm">💬 Chép Prompt &amp; Mở tab Gemini tích hợp</button>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button id="dubBatchBuildPromptBtn" type="button" class="btn-secondary btn-sm" style="display:none;">🔄 Tạo Prompt Hàng Loạt</button>
+                    <button id="dubBatchCallAiBtn" type="button" class="btn-success" style="display:none;" title="Tự động viết Prompt và gọi AI viết lại kịch bản cho tất cả video đã nhận diện">🤖 Gọi AI Viết Lại Hàng Loạt (<span id="dubBatchAiCount">0</span> video)</button>
                     <button id="dubCallAiBtn" type="button" class="btn-primary">🤖 Gọi AI Viết Lại Tự Động &amp; Áp Vào Timeline</button>
                 </div>
             </div>
@@ -337,7 +363,7 @@
     <!-- ==================== BƯỚC 3: TIMELINE ĐA RÃNH TỰ CHỈNH & GIỌNG LỒNG TỰ CHỈNH LẠI ==================== -->
     <div id="dubStepPane-3" class="dub-step-pane">
     <div class="card">
-        <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
             <div>
                 <h3 style="margin:0; font-size:1.04rem; color:#7dd3fc;">🎚️ Bước 3 · Timeline Tự Chỉnh &amp; Phân Vai Giọng Lồng Chuyên Nghiệp</h3>
                 <div style="font-size:0.8rem; color:var(--muted); margin-top:2px;">
@@ -347,9 +373,13 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button id="dubStopSynthBtn" type="button" class="btn-danger" style="display:none;">■ Dừng tạo giọng</button>
                 <button id="dubRebuildMasterBtn" type="button" class="btn-secondary btn-sm" title="Ghép lại file WAV tổng khi kéo sửa mốc thời gian hoặc đổi chế độ khớp">↻ Ghép lại Timeline WAV</button>
+                <button id="dubBatchSynthAllBtn" type="button" class="btn-success btn-sm" style="display:none;" title="Tổng hợp giọng lồng tiếng cho tất cả video trong hàng đợi">🎙️ Tạo Giọng Hàng Loạt (<span id="dubBatchSynthCount">0</span> video)</button>
                 <button id="dubSynthAllBtn" type="button" class="btn-primary">🎙️ 3. Tạo Giọng Lồng Tiếng Toàn Bộ (<span id="dubSynthBtnCount">0</span> câu)</button>
             </div>
         </div>
+
+        <!-- MENU CHUYỂN TAB TỪNG VIDEO ĐÃ NHẬN DIỆN NGAY DƯỚI TIÊU ĐỀ BƯỚC 3 -->
+        <div id="dubStep3VideoMenu" class="dub-video-switcher-bar" style="display:none; margin-bottom:12px;"></div>
 
         <!-- Cấu hình Giọng mặc định & Đồng bộ Timeline -->
         <div class="grid-2" style="margin-bottom:10px;">
@@ -361,7 +391,15 @@
                         <span class="vp-trigger-left"><span>🎙️ Chọn giọng lồng mặc định...</span></span>
                         <span style="color:var(--muted);">▾</span>
                     </button>
-                    <select id="dubDefaultStyleSelect" class="voice-style-select" style="max-width:205px;">
+                    <select id="dubDefaultEngineSelect" class="voice-style-select" style="max-width:175px;" title="Chọn kiểu đọc AI (Engine)">
+                        <option value="vieoffine" selected>⚡ VieOffine</option>
+                        <option value="omnivoice">🎨 OmniVoice</option>
+                    </select>
+                    <label class="gpu-toggle-pill" title="Dùng GPU tăng tốc tạo giọng lồng cho engine đang chọn (VieOffine hoặc OmniVoice)">
+                        <input id="dubStep3GpuCb" type="checkbox" class="gpu-engine-toggle" data-gpu-dynamic="dub">
+                        <span>⚡ GPU</span>
+                    </label>
+                    <select id="dubDefaultStyleSelect" class="voice-style-select" style="max-width:185px;">
                         <option value="doc_truyen" selected>📖 Kể chuyện / Tiên hiệp</option>
                         <option value="kich_tinh">🔥 Kịch tính / Uy nghiêm</option>
                         <option value="tu_nhien">🙂 Tự nhiên</option>
@@ -518,11 +556,12 @@
             <!-- Thanh chỉnh nhanh câu đang chọn trên Timeline (bao gồm cả Giọng & Cảm xúc & Tốc độ riêng!) -->
             <div id="dubTlEditBar" class="tl-edit-bar" style="display:none;">
                 <span id="dubTlSelBadge" style="font-size:0.8rem; font-weight:800; color:#f5d061;">#1</span>
-                <input id="dubTlSelSpeaker" type="text" placeholder="Vai" style="width:54px; padding:4px 6px; font-size:0.78rem; text-align:center;" title="Mã nhân vật (vd: S1, S2)">
+                <input id="dubTlSelSpeaker" type="text" placeholder="Vai" style="flex:0 0 58px; width:58px; padding:4px 6px; font-size:0.78rem; text-align:center;" title="Mã nhân vật (vd: S1, S2)">
                 <input id="dubTlSelStart" type="text" class="srt-time-input" title="Mốc bắt đầu">
                 <span style="color:var(--muted);">→</span>
                 <input id="dubTlSelEnd" type="text" class="srt-time-input" title="Mốc kết thúc">
-                <button id="dubTlSelVoiceBtn" type="button" class="btn-secondary btn-sm" style="max-width:165px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="Đổi giọng riêng cho câu này">🎙️ Theo vai</button>
+                <select id="dubTlSelVoiceSelect" style="width:auto; max-width:190px; padding:4px 7px; font-size:0.78rem;" title="Chọn nhanh giọng riêng cho câu này"></select>
+                <button id="dubTlSelVoiceBtn" type="button" class="btn-secondary btn-sm" style="flex:0 0 auto; white-space:nowrap;" title="Mở kho giọng đầy đủ để tìm &amp; nghe thử giọng">🎙️ Kho giọng</button>
                 <select id="dubTlSelStyle" style="width:auto; max-width:138px; padding:4px 7px; font-size:0.78rem;" title="Cảm xúc riêng câu này">
                     <option value="">(Cảm xúc chung)</option>
                     <option value="doc_truyen">📖 Kể chuyện</option>
@@ -679,6 +718,19 @@
             <button id="dubCancelExportVideoBtn" type="button" class="btn-danger" style="display:none;">■ Huỷ xuất</button>
             <button id="dubExportVideoFinalBtn" type="button" class="btn-primary" style="flex:1; justify-content:center;">🎬 Ghép &amp; Xuất Video Lồng Tiếng Hoàn Chỉnh (.MP4 / .WEBM)</button>
             <button id="dubRedownloadVideoBtn" type="button" class="btn-success" style="display:none;">⬇ Tải lại Video vừa xuất</button>
+        </div>
+        <div id="dubBatchExportBox" class="dub-batch-queue-box" style="display:none; margin-bottom:12px;">
+            <div class="row" style="justify-content:space-between; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
+                <div style="font-size:0.86rem; font-weight:700; color:#f5d061;">
+                    📦 Xuất Hàng Loạt Tất Cả Video (<span id="dubBatchExportCount">0</span> video)
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button id="dubBatchExportSrtBtn" type="button" class="btn-secondary btn-sm">⬇ Tải Hàng Loạt .SRT</button>
+                    <button id="dubBatchExportWavBtn" type="button" class="btn-secondary btn-sm">⬇ Tải Hàng Loạt .WAV 48k</button>
+                    <button id="dubBatchExportVideoBtn" type="button" class="btn-success btn-sm">🎬 Xuất Hàng Loạt Tất Cả Video</button>
+                </div>
+            </div>
+            <div id="dubBatchExportList" class="dub-batch-queue-list"></div>
         </div>
         <div id="dubExportProgressWrap" class="srt-progress-wrap">
             <div id="dubExportProgressFill" class="srt-progress-fill"></div>

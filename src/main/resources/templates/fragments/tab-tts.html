@@ -16,7 +16,15 @@
                 <span class="vp-trigger-left"><span>🎙️ Đang tải giọng...</span></span>
                 <span style="color:var(--muted);">▾</span>
             </button>
-            <select id="ttsStyleSelect" class="voice-style-select" style="max-width:240px;" title="Cảm xúc giọng đọc">
+            <select id="ttsEngineSelect" class="voice-style-select" style="max-width:210px;" title="Chọn kiểu đọc AI (Engine)">
+                <option value="vieoffine" selected>⚡ VieOffine (Siêu tốc)</option>
+                <option value="omnivoice">🎨 OmniVoice FP16 (Biểu cảm)</option>
+            </select>
+            <label class="gpu-toggle-pill" title="Dùng GPU tăng tốc cho kiểu đọc đang chọn (VieOffine hoặc OmniVoice)">
+                <input id="ttsGpuToggle" type="checkbox" class="gpu-engine-toggle" data-gpu-dynamic="tts">
+                <span>⚡ GPU</span>
+            </label>
+            <select id="ttsStyleSelect" class="voice-style-select" style="max-width:220px;" title="Cảm xúc giọng đọc">
                 <option value="tu_nhien" selected>🙂 Tự nhiên (mặc định)</option>
                 <option value="doc_truyen">📖 Kể chuyện / Truyền cảm</option>
                 <option value="tin_tuc">📰 Tin tức / Trang trọng</option>

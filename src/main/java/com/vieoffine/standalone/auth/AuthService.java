@@ -38,6 +38,7 @@ public class AuthService {
             String errorMessage
     ) {}
 
+    private final boolean authEnabled;
     private final String internalUrl;
     private final String internetUrl;
     private final int timeoutSeconds;
@@ -45,11 +46,13 @@ public class AuthService {
     private final HttpClient httpClient;
 
     public AuthService(
+            @Value("${vieoffine.auth.enabled:false}") boolean authEnabled,
             @Value("${vieoffine.auth.internal-url:}") String internalUrl,
             @Value("${vieoffine.auth.internet-url:}") String internetUrl,
             @Value("${vieoffine.auth.timeout-seconds:8}") int timeoutSeconds,
             ObjectMapper objectMapper
     ) {
+        this.authEnabled = authEnabled;
         this.internalUrl = internalUrl;
         this.internetUrl = internetUrl;
         this.timeoutSeconds = Math.max(3, timeoutSeconds);
@@ -58,6 +61,14 @@ public class AuthService {
                 .connectTimeout(Duration.ofSeconds(this.timeoutSeconds))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
+    }
+
+    public boolean isAuthEnabled() {
+        return authEnabled;
+    }
+
+    public AuthUser defaultLocalUser() {
+        return new AuthUser("local", "Local Studio", "local", Instant.now().toString());
     }
 
     public AuthResult authenticate(String username, String password, String mode) {

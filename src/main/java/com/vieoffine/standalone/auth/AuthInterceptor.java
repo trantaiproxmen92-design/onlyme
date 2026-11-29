@@ -11,8 +11,17 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
 
+    private final AuthService authService;
+
+    public AuthInterceptor(AuthService authService) {
+        this.authService = authService;
+    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        if (!authService.isAuthEnabled()) {
+            return true;
+        }
         HttpSession session = request.getSession(false);
         if (session != null && session.getAttribute(AuthService.SESSION_USER_KEY) != null) {
             return true;

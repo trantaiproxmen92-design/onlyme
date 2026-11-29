@@ -7,7 +7,11 @@
             <h2 class="page-title">🎨 Thiết kế &amp; Nhân bản giọng nói · OmniVoice Studio</h2>
             <p class="page-sub">Engine độc lập <b>k2-fsa/OmniVoice ONNX FP16 + HiggsAudioV2 24 kHz</b> (<code>models/omnivoice</code> · chạy song song với VieOffine · 100% Thuần Java 17) — Hỗ trợ 600+ ngôn ngữ &amp; 13 thẻ biểu cảm phi ngôn từ</p>
         </div>
-        <div class="row" style="margin:0;">
+        <div class="row" style="margin:0; gap:10px; align-items:center; flex-wrap:wrap;">
+            <label class="gpu-toggle-pill" title="Tăng tốc OmniVoice FP16 + HiggsAudioV2 bằng GPU (nhanh hơn CPU nhiều lần)">
+                <input id="ovGpuToggle" type="checkbox" class="gpu-engine-toggle" data-gpu-engines="omnivoice">
+                <span>⚡ Dùng GPU (OmniVoice)</span>
+            </label>
             <span id="ovEngineBadge" class="brand-badge" style="margin:0;">⏳ Engine: OmniVoice ONNX (k2-fsa/OmniVoice FP16 · 24 kHz)</span>
         </div>
     </div>

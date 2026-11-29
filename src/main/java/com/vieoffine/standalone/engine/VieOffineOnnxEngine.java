@@ -40,10 +40,12 @@ public class VieOffineOnnxEngine {
     private final String configuredOnnxDir;
     private final String configuredCodecDir;
     private final int ortThreads;
+    private final OnnxHardwareManager hardwareManager;
     private final Object inferLock = new Object();
 
     private OrtEnvironment env;
     private OrtSession.SessionOptions ortOpts;
+    private final List<OrtSession.SessionOptions> sessionOptsList = new ArrayList<>();
     private OrtSession sessPre;
     private OrtSession sessDec;
     private OrtSession sessAc;
@@ -85,6 +87,7 @@ public class VieOffineOnnxEngine {
             ObjectMapper objectMapper,
             SeaG2pDictionary g2pDictionary,
             DenoiserOnnxEngine denoiserEngine,
+            OnnxHardwareManager hardwareManager,
             @Value("${vieoffine.onnx.dir:}") String configuredOnnxDir,
             @Value("${vieoffine.codec.dir:}") String configuredCodecDir,
             @Value("${vieoffine.ort.threads:4}") int ortThreads
@@ -92,6 +95,7 @@ public class VieOffineOnnxEngine {
         this.objectMapper = objectMapper;
         this.g2pDictionary = g2pDictionary;
         this.denoiserEngine = denoiserEngine;
+        this.hardwareManager = hardwareManager;
         this.configuredOnnxDir = configuredOnnxDir;
         this.configuredCodecDir = configuredCodecDir;
         this.ortThreads = ortThreads;
@@ -157,29 +161,61 @@ public class VieOffineOnnxEngine {
 
         // 4. ONNX Runtime Sessions
         env = OrtEnvironment.getEnvironment();
-        ortOpts = new OrtSession.SessionOptions();
-        ortOpts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-        ortOpts.setInterOpNumThreads(1);
-        int threads = ortThreads > 0 ? ortThreads : Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors() / 2));
-        ortOpts.setIntraOpNumThreads(threads);
-        ortOpts.addConfigEntry("session.intra_op.allow_spinning", "0");
+        loadCoreSessionsLocked();
 
-        sessPre = env.createSession(resolvedOnnxDir.resolve("vieneu_prefill.onnx").toString(), ortOpts);
-        sessDec = env.createSession(resolvedOnnxDir.resolve("vieneu_decode_step.onnx").toString(), ortOpts);
-        sessAc = env.createSession(resolvedOnnxDir.resolve("vieneu_acoustic_cached.onnx").toString(), ortOpts);
-        sessCodecDec = env.createSession(resolvedCodecDir.resolve("moss_audio_tokenizer_decode_full.onnx").toString(), ortOpts);
-
-        log.info("✅ VieOffine-TTS v3 Turbo Standalone Java 17 Engine sẵn sàng ({} threads)!", threads);
+        log.info("✅ VieOffine-TTS v3 Turbo Standalone Java 17 Engine sẵn sàng ({})!", hardwareManager.getActiveDevice("vieoffine"));
     }
 
-    @PreDestroy
-    public void close() {
+    private void loadCoreSessionsLocked() throws Exception {
+        int threads = ortThreads > 0 ? ortThreads : Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors() / 2));
+        OnnxHardwareManager.SessionBundle bPre = hardwareManager.createSession(env, resolvedOnnxDir.resolve("vieneu_prefill.onnx"), threads, "vieoffine", true);
+        OnnxHardwareManager.SessionBundle bDec = hardwareManager.createSession(env, resolvedOnnxDir.resolve("vieneu_decode_step.onnx"), threads, "vieoffine", true);
+        OnnxHardwareManager.SessionBundle bAc  = hardwareManager.createSession(env, resolvedOnnxDir.resolve("vieneu_acoustic_cached.onnx"), threads, "vieoffine", true);
+        OnnxHardwareManager.SessionBundle bCod = hardwareManager.createSession(env, resolvedCodecDir.resolve("moss_audio_tokenizer_decode_full.onnx"), threads, "vieoffine", true);
+        sessPre = bPre.session();
+        sessDec = bDec.session();
+        sessAc = bAc.session();
+        sessCodecDec = bCod.session();
+        ortOpts = bPre.options();
+        sessionOptsList.add(bPre.options());
+        sessionOptsList.add(bDec.options());
+        sessionOptsList.add(bAc.options());
+        sessionOptsList.add(bCod.options());
+    }
+
+    public void reloadSessions() throws Exception {
+        if (resolvedOnnxDir == null || resolvedCodecDir == null || env == null) return;
+        synchronized (inferLock) {
+            closeSessionsLocked();
+            loadCoreSessionsLocked();
+        }
+    }
+
+    private void closeSessionsLocked() {
         closeQuietly(sessPre);
         closeQuietly(sessDec);
         closeQuietly(sessAc);
         closeQuietly(sessCodecDec);
         closeQuietly(sessSpeakerEnc);
         closeQuietly(sessCodecEnc);
+        sessPre = null;
+        sessDec = null;
+        sessAc = null;
+        sessCodecDec = null;
+        sessSpeakerEnc = null;
+        sessCodecEnc = null;
+        for (OrtSession.SessionOptions o : sessionOptsList) {
+            closeQuietly(o);
+        }
+        sessionOptsList.clear();
+        ortOpts = null;
+    }
+
+    @PreDestroy
+    public void close() {
+        synchronized (inferLock) {
+            closeSessionsLocked();
+        }
     }
 
     private static void closeQuietly(AutoCloseable c) {
@@ -196,7 +232,9 @@ public class VieOffineOnnxEngine {
                 "engine", "Java 17 + ONNX Runtime (Standalone, không cần Python)",
                 "sampleRate", SAMPLE_RATE,
                 "onnxDir", String.valueOf(resolvedOnnxDir),
-                "codecDir", String.valueOf(resolvedCodecDir)
+                "codecDir", String.valueOf(resolvedCodecDir),
+                "activeDevice", hardwareManager.getActiveDevice("vieoffine"),
+                "gpuEnabled", hardwareManager.isGpuEnabled("vieoffine")
         );
     }
 
@@ -252,7 +290,16 @@ public class VieOffineOnnxEngine {
             if (!Files.isRegularFile(spkPath)) {
                 throw new IllegalStateException("Không tìm thấy speaker_encoder.onnx trong " + resolvedOnnxDir);
             }
-            sessSpeakerEnc = env.createSession(spkPath.toString(), ortOpts);
+            try {
+                int threads = ortThreads > 0 ? ortThreads : Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors() / 2));
+                OnnxHardwareManager.SessionBundle b = hardwareManager.createSession(env, spkPath, threads, "vieoffine", true);
+                sessSpeakerEnc = b.session();
+                sessionOptsList.add(b.options());
+            } catch (OrtException oe) {
+                throw oe;
+            } catch (Exception ex) {
+                throw new IllegalStateException("Không nạp được speaker_encoder.onnx: " + ex.getMessage(), ex);
+            }
         }
 
         float[][] fbank = KaldiFbank.extract(wav16k); // [T, 80]
@@ -278,7 +325,16 @@ public class VieOffineOnnxEngine {
             if (!Files.isRegularFile(encPath)) {
                 throw new IllegalStateException("Không tìm thấy moss_audio_tokenizer_encode.onnx trong " + resolvedCodecDir);
             }
-            sessCodecEnc = env.createSession(encPath.toString(), ortOpts);
+            try {
+                int threads = ortThreads > 0 ? ortThreads : Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors() / 2));
+                OnnxHardwareManager.SessionBundle b = hardwareManager.createSession(env, encPath, threads, "vieoffine", true);
+                sessCodecEnc = b.session();
+                sessionOptsList.add(b.options());
+            } catch (OrtException oe) {
+                throw oe;
+            } catch (Exception ex) {
+                throw new IllegalStateException("Không nạp được moss_audio_tokenizer_encode.onnx: " + ex.getMessage(), ex);
+            }
         }
 
         int nFrames = Math.max(1, (wav48k.length + CODEC_SAMPLES_PER_FRAME - 1) / CODEC_SAMPLES_PER_FRAME);

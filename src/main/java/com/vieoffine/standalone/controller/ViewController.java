@@ -21,7 +21,11 @@ public class ViewController {
         HttpSession session = request.getSession(false);
         Object user = session != null ? session.getAttribute(AuthService.SESSION_USER_KEY) : null;
         if (user == null) {
-            return "redirect:/login";
+            if (!authService.isAuthEnabled()) {
+                user = authService.defaultLocalUser();
+            } else {
+                return "redirect:/login";
+            }
         }
         model.addAttribute("authUser", user);
         return "index";
@@ -29,6 +33,9 @@ public class ViewController {
 
     @GetMapping("/login")
     public String loginPage(HttpServletRequest request) {
+        if (!authService.isAuthEnabled()) {
+            return "redirect:/";
+        }
         HttpSession session = request.getSession(false);
         if (session != null && session.getAttribute(AuthService.SESSION_USER_KEY) != null) {
             return "redirect:/";

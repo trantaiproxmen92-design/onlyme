@@ -73,6 +73,7 @@ public class SoundTextAsrEngine {
     private final OpusMtOnnxEngine opusMtEngine;
     private final DenoiserOnnxEngine denoiserEngine;
     private final VieOffineOnnxEngine speakerEngine;
+    private final OnnxHardwareManager hardwareManager;
     private final ObjectMapper mapper = new ObjectMapper();
     private volatile HttpClient httpClient;
 
@@ -89,6 +90,8 @@ public class SoundTextAsrEngine {
     private final Object svLock = new Object();
 
     private OrtEnvironment env;
+    private final List<OrtSession.SessionOptions> gipOptsList = new ArrayList<>();
+    private final List<OrtSession.SessionOptions> svOptsList = new ArrayList<>();
 
     // 1. Gipformer 65M RNN-T (Vietnamese)
     private OrtSession gipEncoder;
@@ -114,7 +117,8 @@ public class SoundTextAsrEngine {
             SileroVadOnnxEngine sileroVad,
             OpusMtOnnxEngine opusMtEngine,
             DenoiserOnnxEngine denoiserEngine,
-            VieOffineOnnxEngine speakerEngine
+            VieOffineOnnxEngine speakerEngine,
+            OnnxHardwareManager hardwareManager
     ) {
         this.configuredDir = configuredDir;
         this.ortThreads = ortThreads;
@@ -122,6 +126,7 @@ public class SoundTextAsrEngine {
         this.opusMtEngine = opusMtEngine;
         this.denoiserEngine = denoiserEngine;
         this.speakerEngine = speakerEngine;
+        this.hardwareManager = hardwareManager;
     }
 
     @PostConstruct
@@ -129,6 +134,17 @@ public class SoundTextAsrEngine {
         this.env = OrtEnvironment.getEnvironment();
         loadGipformer();
         loadSenseVoice();
+    }
+
+    public void reloadSessions() {
+        synchronized (gipLock) {
+            closeGipformer();
+            loadGipformer();
+        }
+        synchronized (svLock) {
+            closeSenseVoice();
+            loadSenseVoice();
+        }
     }
 
     private void loadGipformer() {
@@ -148,19 +164,23 @@ public class SoundTextAsrEngine {
             }
             this.gipTokens = loadTokensTxt(tok);
 
-            OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
-            opts.setIntraOpNumThreads(Math.max(1, ortThreads));
-            opts.setInterOpNumThreads(1);
-            opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+            int threads = Math.max(1, ortThreads);
+            OnnxHardwareManager.SessionBundle bEnc = hardwareManager.createSession(env, enc, threads, "stt", false);
+            OnnxHardwareManager.SessionBundle bDec = hardwareManager.createSession(env, dec, threads, "stt", false);
+            OnnxHardwareManager.SessionBundle bJoi = hardwareManager.createSession(env, joi, threads, "stt", false);
 
-            this.gipEncoder = env.createSession(enc.toString(), opts);
-            this.gipDecoder = env.createSession(dec.toString(), opts);
-            this.gipJoiner = env.createSession(joi.toString(), opts);
+            this.gipEncoder = bEnc.session();
+            this.gipDecoder = bDec.session();
+            this.gipJoiner = bJoi.session();
+            gipOptsList.add(bEnc.options());
+            gipOptsList.add(bDec.options());
+            gipOptsList.add(bJoi.options());
 
             String ctxMeta = gipDecoder.getMetadata().getCustomMetadata().get("context_size");
             if (ctxMeta != null) this.gipContextSize = Integer.parseInt(ctxMeta.trim());
 
-            log.info("✓ Đã nạp thành công SoundText Gipformer 1.5 65M RNN-T (Tiếng Việt siêu tốc, {} tokens) từ {}", gipTokens.length, dir);
+            log.info("✓ Đã nạp thành công SoundText Gipformer 1.5 65M RNN-T (Tiếng Việt siêu tốc, {} tokens, {}) từ {}",
+                    gipTokens.length, hardwareManager.getActiveDevice("stt"), dir);
         } catch (Exception e) {
             log.warn("Không thể nạp Gipformer: {}", e.getMessage());
             closeGipformer();
@@ -181,12 +201,10 @@ public class SoundTextAsrEngine {
 
             this.svTokens = loadTokensTxt(tok);
 
-            OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
-            opts.setIntraOpNumThreads(Math.max(1, ortThreads));
-            opts.setInterOpNumThreads(1);
-            opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-
-            this.svSession = env.createSession(model.toString(), opts);
+            int threads = Math.max(1, ortThreads);
+            OnnxHardwareManager.SessionBundle bSv = hardwareManager.createSession(env, model, threads, "stt", false);
+            this.svSession = bSv.session();
+            svOptsList.add(bSv.options());
             Map<String, String> meta = svSession.getMetadata().getCustomMetadata();
             this.svNegMean = parseFloatCsv(meta.get("neg_mean"));
             this.svInvStddev = parseFloatCsv(meta.get("inv_stddev"));
@@ -202,7 +220,8 @@ public class SoundTextAsrEngine {
             svLangIds.put("ja", Integer.parseInt(meta.getOrDefault("lang_ja", "11")));
             svLangIds.put("ko", Integer.parseInt(meta.getOrDefault("lang_ko", "12")));
 
-            log.info("✓ Đã nạp thành công SoundText SenseVoiceSmall INT8 CTC (Anh/Nhật/Trung/Hàn, {} tokens) từ {}", svTokens.length, dir);
+            log.info("✓ Đã nạp thành công SoundText SenseVoiceSmall INT8 CTC (Anh/Nhật/Trung/Hàn, {} tokens, {}) từ {}",
+                    svTokens.length, hardwareManager.getActiveDevice("stt"), dir);
         } catch (Exception e) {
             log.warn("Không thể nạp SenseVoiceSmall: {}", e.getMessage());
             closeSenseVoice();
@@ -220,11 +239,19 @@ public class SoundTextAsrEngine {
         try { if (gipDecoder != null) gipDecoder.close(); } catch (Exception ignored) {}
         try { if (gipJoiner != null) gipJoiner.close(); } catch (Exception ignored) {}
         gipEncoder = null; gipDecoder = null; gipJoiner = null;
+        for (OrtSession.SessionOptions o : gipOptsList) {
+            try { if (o != null) o.close(); } catch (Exception ignored) {}
+        }
+        gipOptsList.clear();
     }
 
     private void closeSenseVoice() {
         try { if (svSession != null) svSession.close(); } catch (Exception ignored) {}
         svSession = null;
+        for (OrtSession.SessionOptions o : svOptsList) {
+            try { if (o != null) o.close(); } catch (Exception ignored) {}
+        }
+        svOptsList.clear();
     }
 
     public boolean isGipformerAvailable() {

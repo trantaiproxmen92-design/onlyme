@@ -39,7 +39,9 @@
     // Step 1
     const videoDropZone = document.getElementById('dubVideoDropZone');
     const videoFileInput = document.getElementById('dubVideoFileInput');
+    const folderInput = document.getElementById('dubFolderInput');
     const pickVideoBtn = document.getElementById('dubPickVideoBtn');
+    const pickFolderBtn = document.getElementById('dubPickFolderBtn');
     const videoFileMeta = document.getElementById('dubVideoFileMeta');
     const videoUrlInput = document.getElementById('dubVideoUrlInput');
     const fetchUrlBtn = document.getElementById('dubFetchUrlBtn');
@@ -56,11 +58,18 @@
     const sttDenoiseCb = document.getElementById('dubSttDenoiseCb');
     const extractBgmCb = document.getElementById('dubExtractBgmCb');
     const runSttBtn = document.getElementById('dubRunSttBtn');
+    const batchSttBtn = document.getElementById('dubBatchSttBtn');
+    const batchSttCount = document.getElementById('dubBatchSttCount');
+    const batchQueueBox = document.getElementById('dubBatchQueueBox');
+    const batchTotalCount = document.getElementById('dubBatchTotalCount');
+    const clearBatchQueueBtn = document.getElementById('dubClearBatchQueueBtn');
+    const batchQueueList = document.getElementById('dubBatchQueueList');
     const step1ProgressWrap = document.getElementById('dubStep1ProgressWrap');
     const step1ProgressFill = document.getElementById('dubStep1ProgressFill');
     const step1Status = document.getElementById('dubStep1Status');
 
     // Step 2
+    const step2BatchBar = document.getElementById('dubStep2BatchBar');
     const srtSummaryBadge = document.getElementById('dubSrtSummaryBadge');
     const styleChips = document.querySelectorAll('#dubStyleChips .dub-style-chip');
     const styleSelect = document.getElementById('dubStyleSelect');
@@ -84,6 +93,9 @@
     const buildPromptBtn = document.getElementById('dubBuildPromptBtn');
     const copyPromptBtn = document.getElementById('dubCopyPromptBtn');
     const copyAndOpenGeminiBtn = document.getElementById('dubCopyAndOpenGeminiBtn');
+    const batchBuildPromptBtn = document.getElementById('dubBatchBuildPromptBtn');
+    const batchCallAiBtn = document.getElementById('dubBatchCallAiBtn');
+    const batchAiCount = document.getElementById('dubBatchAiCount');
     const callAiBtn = document.getElementById('dubCallAiBtn');
 
     const origSrtBox = document.getElementById('dubOrigSrtBox');
@@ -98,12 +110,16 @@
 
     // Step 3
     const defaultVoiceSelect = document.getElementById('dubDefaultVoiceSelect');
+    const defaultEngineSelect = document.getElementById('dubDefaultEngineSelect');
     const defaultStyleSelect = document.getElementById('dubDefaultStyleSelect');
     const syncModeSelect = document.getElementById('dubSyncModeSelect');
     const maxSpeedSelect = document.getElementById('dubMaxSpeedSelect');
     const globalOffsetMs = document.getElementById('dubGlobalOffsetMs');
 
     const synthAllBtn = document.getElementById('dubSynthAllBtn');
+    const batchSynthAllBtn = document.getElementById('dubBatchSynthAllBtn');
+    const batchSynthCount = document.getElementById('dubBatchSynthCount');
+    const step3VideoMenu = document.getElementById('dubStep3VideoMenu');
     const synthBtnCount = document.getElementById('dubSynthBtnCount');
     const stopSynthBtn = document.getElementById('dubStopSynthBtn');
     const rebuildMasterBtn = document.getElementById('dubRebuildMasterBtn');
@@ -173,6 +189,12 @@
     const exportVideoFinalBtn = document.getElementById('dubExportVideoFinalBtn');
     const cancelExportVideoBtn = document.getElementById('dubCancelExportVideoBtn');
     const redownloadVideoBtn = document.getElementById('dubRedownloadVideoBtn');
+    const batchExportBox = document.getElementById('dubBatchExportBox');
+    const batchExportCount = document.getElementById('dubBatchExportCount');
+    const batchExportSrtBtn = document.getElementById('dubBatchExportSrtBtn');
+    const batchExportWavBtn = document.getElementById('dubBatchExportWavBtn');
+    const batchExportVideoBtn = document.getElementById('dubBatchExportVideoBtn');
+    const batchExportList = document.getElementById('dubBatchExportList');
     const exportProgressWrap = document.getElementById('dubExportProgressWrap');
     const exportProgressFill = document.getElementById('dubExportProgressFill');
     const exportStatus = document.getElementById('dubExportStatus');
@@ -304,6 +326,513 @@
     let exportedVideoFilename = null;
     let lastFocusedInput = null;
     let draggedTableCueIdx = -1;
+
+    // ==================== BATCH QUEUE STATE & HELPERS ====================
+    let batchItems = [];
+    let activeBatchIndex = -1;
+    let isSwitchingBatchItem = false;
+
+    const MEDIA_EXT_RE = /\.(mp4|webm|mov|mkv|avi|m4v|mp3|wav|m4a|ogg|flac|aac)$/i;
+
+    function createEmptyBatchItem(file, sourceNote = '', separateAudioBlob = null) {
+        const baseName = (file?.name || 'video_long_tieng').replace(/\.[^.]+$/, '') || 'video_long_tieng';
+        return {
+            id: 'batch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            file: file || null,
+            videoUrl: file ? URL.createObjectURL(file) : null,
+            separateAudioBlob: separateAudioBlob || null,
+            separateAudioUrl: separateAudioBlob ? URL.createObjectURL(separateAudioBlob) : null,
+            baseName,
+            sourceNote,
+            origAudio16k: null,
+            bgmBuffer: null,
+            bgmUrl: null,
+            masterWavBuffer: null,
+            masterUrl: null,
+            cues: [],
+            speakerRoles: {},
+            origSrtText: '',
+            rewrittenSrtText: '',
+            aiPromptText: '',
+            styleKey: selectedStyleKey || 'tien_hiep',
+            toneKey: toneSelect ? toneSelect.value : 'auto',
+            lengthRule: lengthRuleSelect ? lengthRuleSelect.value : 'strict_fit',
+            styleGuide: styleGuideInput ? styleGuideInput.value : '',
+            customStyleName: customStyleNameInput ? customStyleNameInput.value : '',
+            customStyleNote: customStyleNote ? customStyleNote.value : '',
+            defaultVoiceId: defaultVoiceSelect ? defaultVoiceSelect.value : '',
+            defaultStyle: defaultStyleSelect ? defaultStyleSelect.value : 'doc_truyen',
+            syncMode: syncModeSelect ? syncModeSelect.value : 'fit_slot',
+            maxSpeed: maxSpeedSelect ? maxSpeedSelect.value : '1.45',
+            globalOffsetMs: globalOffsetMs ? globalOffsetMs.value : '0',
+            exportedVideoUrl: null,
+            exportedVideoFilename: null,
+            sttStatus: 'pending',     // 'pending' | 'running' | 'done' | 'error'
+            aiStatus: 'pending',      // 'pending' | 'running' | 'done' | 'error'
+            ttsStatus: 'pending',     // 'pending' | 'running' | 'done' | 'error'
+            exportStatus: 'pending',  // 'pending' | 'running' | 'done' | 'error'
+            errorMsg: '',
+            origVol: origVolRange ? origVolRange.value : '0',
+            bgmVol: bgmVolRange ? bgmVolRange.value : '0.75',
+            voiceVol: voiceVolRange ? voiceVolRange.value : '1'
+        };
+    }
+
+    function isBatchItemActive(item) {
+        if (!item) return true;
+        return activeBatchIndex >= 0 && batchItems[activeBatchIndex] && batchItems[activeBatchIndex].id === item.id;
+    }
+
+    function revokeBatchItemUrls(item) {
+        if (!item) return;
+        if (item.videoUrl) { try { URL.revokeObjectURL(item.videoUrl); } catch (_) {} }
+        if (item.separateAudioUrl) { try { URL.revokeObjectURL(item.separateAudioUrl); } catch (_) {} }
+        if (item.bgmUrl) { try { URL.revokeObjectURL(item.bgmUrl); } catch (_) {} }
+        if (item.masterUrl) { try { URL.revokeObjectURL(item.masterUrl); } catch (_) {} }
+        if (item.exportedVideoUrl) { try { URL.revokeObjectURL(item.exportedVideoUrl); } catch (_) {} }
+        if (Array.isArray(item.cues)) {
+            item.cues.forEach(c => { if (c.url) { try { URL.revokeObjectURL(c.url); } catch (_) {} } });
+        }
+    }
+
+    function saveActiveProjectToBatchItem() {
+        if (activeBatchIndex < 0 || activeBatchIndex >= batchItems.length) return;
+        const item = batchItems[activeBatchIndex];
+        item.file = dubVideoFile;
+        item.videoUrl = dubVideoUrl;
+        item.separateAudioBlob = dubSeparateOrigAudioBlob;
+        item.separateAudioUrl = dubSeparateOrigAudioUrl;
+        item.baseName = dubBaseName;
+        item.origAudio16k = dubOrigAudio16k;
+        item.bgmBuffer = dubBgmBuffer;
+        item.bgmUrl = dubBgmUrl;
+        item.masterWavBuffer = dubMasterWavBuffer;
+        item.masterUrl = dubMasterUrl;
+        item.cues = dubCues;
+        item.speakerRoles = speakerRoles;
+        item.origSrtText = origSrtBox ? origSrtBox.value : '';
+        item.rewrittenSrtText = rewrittenSrtBox ? rewrittenSrtBox.value : '';
+        item.aiPromptText = aiPromptBox ? aiPromptBox.value : '';
+        item.styleKey = selectedStyleKey || 'tien_hiep';
+        if (toneSelect) item.toneKey = toneSelect.value;
+        if (lengthRuleSelect) item.lengthRule = lengthRuleSelect.value;
+        if (styleGuideInput) item.styleGuide = styleGuideInput.value;
+        if (customStyleNameInput) item.customStyleName = customStyleNameInput.value;
+        if (customStyleNote) item.customStyleNote = customStyleNote.value;
+        if (defaultVoiceSelect) item.defaultVoiceId = defaultVoiceSelect.value;
+        if (defaultStyleSelect) item.defaultStyle = defaultStyleSelect.value;
+        if (syncModeSelect) item.syncMode = syncModeSelect.value;
+        if (maxSpeedSelect) item.maxSpeed = maxSpeedSelect.value;
+        if (globalOffsetMs) item.globalOffsetMs = globalOffsetMs.value;
+        item.exportedVideoUrl = exportedVideoUrl;
+        item.exportedVideoFilename = exportedVideoFilename;
+        if (origVolRange) item.origVol = origVolRange.value;
+        if (bgmVolRange) item.bgmVol = bgmVolRange.value;
+        if (voiceVolRange) item.voiceVol = voiceVolRange.value;
+        if (item.cues.length > 0 && item.sttStatus === 'pending') item.sttStatus = 'done';
+        if (item.cues.length > 0 && item.cues.every(c => c.status === 'ready') && item.masterWavBuffer) {
+            item.ttsStatus = 'done';
+        }
+    }
+
+    function loadBatchItemIntoWorkspace(index) {
+        if (index < 0 || index >= batchItems.length) return;
+        isSwitchingBatchItem = true;
+        try {
+            if (activeBatchIndex >= 0 && activeBatchIndex !== index) {
+                saveActiveProjectToBatchItem();
+            }
+            activeBatchIndex = index;
+            const item = batchItems[index];
+
+            dubVideoFile = item.file;
+            dubVideoUrl = item.videoUrl;
+            dubSeparateOrigAudioBlob = item.separateAudioBlob;
+            dubSeparateOrigAudioUrl = item.separateAudioUrl;
+            dubBaseName = item.baseName;
+            dubOrigAudio16k = item.origAudio16k;
+            dubBgmBuffer = item.bgmBuffer;
+            dubBgmUrl = item.bgmUrl;
+            dubMasterWavBuffer = item.masterWavBuffer;
+            dubMasterUrl = item.masterUrl;
+            dubCues = item.cues || [];
+            speakerRoles = item.speakerRoles || {};
+            activeSpeakerFilter = '';
+            cueCurrentPage = 1;
+            exportedVideoUrl = item.exportedVideoUrl;
+            exportedVideoFilename = item.exportedVideoFilename;
+
+            if (origVolRange) {
+                origVolRange.value = item.origVol ?? '0';
+                origVolVal.textContent = `${Math.round(parseFloat(origVolRange.value) * 100)}%`;
+            }
+            if (bgmVolRange) {
+                bgmVolRange.value = item.bgmVol ?? '0.75';
+                bgmVolVal.textContent = `${Math.round(parseFloat(bgmVolRange.value) * 100)}%`;
+            }
+            if (voiceVolRange) {
+                voiceVolRange.value = item.voiceVol ?? '1';
+                voiceVolVal.textContent = `${Math.round(parseFloat(voiceVolRange.value) * 100)}%`;
+            }
+
+            if (item.styleKey && typeof applySelectedStyleToControls === 'function') {
+                applySelectedStyleToControls(item.styleKey, false);
+            }
+            if (toneSelect && item.toneKey) toneSelect.value = item.toneKey;
+            if (lengthRuleSelect && item.lengthRule) lengthRuleSelect.value = item.lengthRule;
+            if (styleGuideInput && typeof item.styleGuide === 'string' && item.styleGuide) styleGuideInput.value = item.styleGuide;
+            if (customStyleNameInput && typeof item.customStyleName === 'string') customStyleNameInput.value = item.customStyleName;
+            if (customStyleNote && typeof item.customStyleNote === 'string') customStyleNote.value = item.customStyleNote;
+            if (defaultVoiceSelect && item.defaultVoiceId) {
+                defaultVoiceSelect.value = item.defaultVoiceId;
+                syncVoiceTriggers();
+            }
+            if (defaultStyleSelect && item.defaultStyle) defaultStyleSelect.value = item.defaultStyle;
+            if (syncModeSelect && item.syncMode) syncModeSelect.value = item.syncMode;
+            if (maxSpeedSelect && item.maxSpeed) maxSpeedSelect.value = item.maxSpeed;
+            if (globalOffsetMs && item.globalOffsetMs !== undefined) globalOffsetMs.value = item.globalOffsetMs;
+
+            if (dubSeparateOrigAudioUrl) {
+                origSeparateAudio.src = dubSeparateOrigAudioUrl;
+                origSeparateAudio.volume = parseFloat(origVolRange.value);
+            } else {
+                origSeparateAudio.removeAttribute('src');
+            }
+
+            if (dubVideoUrl) {
+                previewVideo.src = dubVideoUrl;
+                previewVideo.volume = dubSeparateOrigAudioBlob ? 0 : parseFloat(origVolRange.value);
+                videoEmptyOverlay.style.display = 'none';
+                const totalBytes = (dubVideoFile?.size || 0) + (dubSeparateOrigAudioBlob ? dubSeparateOrigAudioBlob.size : 0);
+                const sizeMB = (totalBytes / (1024 * 1024)).toFixed(2);
+                videoFileMeta.textContent = `✅ ${dubVideoFile.name} (${sizeMB} MB)${item.sourceNote ? ' · ' + item.sourceNote : ''}`;
+                previewVideo.onloadedmetadata = () => {
+                    const dur = isFinite(previewVideo.duration) ? formatMsShort(previewVideo.duration * 1000) : '?';
+                    const dim = previewVideo.videoWidth ? `${previewVideo.videoWidth}×${previewVideo.videoHeight} · ` : '';
+                    videoFileMeta.textContent = `✅ ${dubVideoFile.name} · ${dim}${dur} · ${sizeMB} MB`;
+                    renderCueTable();
+                    if (typeof DubTimeline !== 'undefined') DubTimeline.onVideoLoaded();
+                };
+                if (!dubOrigAudio16k) {
+                    decodeOriginalAudioForWaveform(dubSeparateOrigAudioBlob || dubVideoFile);
+                }
+            } else {
+                previewVideo.removeAttribute('src');
+                videoEmptyOverlay.style.display = 'flex';
+                videoFileMeta.textContent = 'Hỗ trợ .mp4, .webm, .mov, .mkv, .mp3, .wav (tối đa 300 MB/file)';
+            }
+
+            if (dubBgmUrl) {
+                bgmAudio.src = dubBgmUrl;
+                bgmAudio.volume = Math.min(1, parseFloat(bgmVolRange.value));
+                bgmStateTag.textContent = '✓ đã tách BGM';
+                bgmStateTag.style.color = '#86efac';
+            } else {
+                bgmAudio.removeAttribute('src');
+                bgmStateTag.textContent = '(chưa tách)';
+                bgmStateTag.style.color = 'var(--muted)';
+            }
+
+            if (dubMasterUrl && dubMasterWavBuffer) {
+                masterAudio.src = dubMasterUrl;
+                masterAudio.volume = Math.min(1, parseFloat(voiceVolRange.value));
+                masterInfo.textContent = `✓ Đã ghép WAV tổng (${(dubMasterWavBuffer.byteLength / (1024 * 1024)).toFixed(2)} MB)`;
+            } else {
+                masterAudio.removeAttribute('src');
+                masterInfo.textContent = 'Chưa có bản ghép WAV tổng.';
+            }
+
+            if (redownloadVideoBtn) {
+                redownloadVideoBtn.style.display = (exportedVideoUrl && exportedVideoFilename) ? 'inline-flex' : 'none';
+            }
+
+            if (origSrtBox) origSrtBox.value = item.origSrtText || buildOrigSrtText();
+            if (rewrittenSrtBox) rewrittenSrtBox.value = item.rewrittenSrtText || (dubCues.length ? buildDubSrtText() : '');
+            if (aiPromptBox) {
+                if (item.aiPromptText && item.cues.length === 0) {
+                    aiPromptBox.value = item.aiPromptText;
+                } else {
+                    aiPromptBox.value = item.aiPromptText || buildAiPrompt();
+                }
+            }
+
+            syncAllViews(false);
+            renderBatchUi();
+        } finally {
+            isSwitchingBatchItem = false;
+        }
+    }
+
+    function renderBatchVideoSwitcher(containerEl, onlyRecognized = false) {
+        if (!containerEl) return;
+        const itemsToShow = batchItems
+            .map((item, idx) => ({ item, idx }))
+            .filter(({ item }) => !onlyRecognized || item.cues.length > 0 || item.sttStatus === 'done');
+
+        if (itemsToShow.length === 0) {
+            containerEl.style.display = 'none';
+            containerEl.innerHTML = '';
+            return;
+        }
+        if (onlyRecognized && itemsToShow.length === 0) {
+            containerEl.style.display = 'none';
+            containerEl.innerHTML = '';
+            return;
+        }
+
+        containerEl.style.display = 'flex';
+        containerEl.innerHTML = '';
+
+        const prefix = document.createElement('span');
+        prefix.style.cssText = 'font-size:0.76rem; font-weight:700; color:#7dd3fc; margin-right:4px;';
+        prefix.textContent = onlyRecognized ? '🎬 Chọn Video cần chỉnh:' : '📚 Video đang chọn:';
+        containerEl.appendChild(prefix);
+
+        itemsToShow.forEach(({ item, idx }) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'dub-video-tab-btn' + (idx === activeBatchIndex ? ' active' : '');
+            const name = item.file?.name || item.baseName || `Video ${idx + 1}`;
+            const shortName = name.length > 26 ? name.slice(0, 24) + '…' : name;
+            const readyCount = item.cues.filter(c => c.status === 'ready').length;
+            let badgeText = `${item.cues.length} câu`;
+            if (item.cues.length > 0 && readyCount === item.cues.length && item.masterWavBuffer) {
+                badgeText = `✓ Đã lồng (${readyCount})`;
+            } else if (item.aiStatus === 'done') {
+                badgeText = `✨ Đã AI (${item.cues.length})`;
+            } else if (item.sttStatus === 'running' || item.aiStatus === 'running' || item.ttsStatus === 'running') {
+                badgeText = '⏳ Đang xử lý';
+            }
+            const titleSpan = document.createElement('span');
+            titleSpan.textContent = `${idx + 1}. ${shortName}`;
+            const badgeSpan = document.createElement('span');
+            badgeSpan.className = 'dub-batch-badge' + ((readyCount > 0 && readyCount === item.cues.length) ? ' ok' : '');
+            badgeSpan.textContent = badgeText;
+            btn.appendChild(titleSpan);
+            btn.appendChild(badgeSpan);
+            btn.addEventListener('click', () => {
+                loadBatchItemIntoWorkspace(idx);
+                if (!onlyRecognized && batchItems[idx]?.cues?.length) {
+                    buildAiPrompt();
+                }
+            });
+            containerEl.appendChild(btn);
+        });
+    }
+
+    function renderBatchUi() {
+        saveActiveProjectToBatchItem();
+        const total = batchItems.length;
+        const hasMulti = total > 1;
+        const sttDoneCount = batchItems.filter(it => it.cues.length > 0).length;
+
+        // Step 1 Queue Box & Batch STT button
+        if (batchTotalCount) batchTotalCount.textContent = String(total);
+        if (batchSttCount) batchSttCount.textContent = String(total);
+        if (batchSttBtn) batchSttBtn.style.display = hasMulti ? 'inline-flex' : 'none';
+
+        if (batchQueueBox && batchQueueList) {
+            batchQueueBox.style.display = total > 0 ? 'block' : 'none';
+            batchQueueList.innerHTML = '';
+            batchItems.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'dub-batch-row' + (idx === activeBatchIndex ? ' active' : '');
+                row.addEventListener('click', () => loadBatchItemIntoWorkspace(idx));
+
+                const left = document.createElement('div');
+                left.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0; flex:1;';
+                const title = document.createElement('span');
+                title.className = 'dub-batch-row-title';
+                title.textContent = `${idx + 1}. ${item.file?.name || item.baseName}`;
+                const sizeMb = item.file ? `${(item.file.size / (1024 * 1024)).toFixed(1)} MB` : '';
+                const meta = document.createElement('span');
+                meta.className = 'dub-batch-row-meta';
+                meta.textContent = sizeMb;
+                left.appendChild(title);
+                if (sizeMb) left.appendChild(meta);
+
+                const right = document.createElement('div');
+                right.style.cssText = 'display:flex; align-items:center; gap:6px; flex-shrink:0;';
+                const badge = document.createElement('span');
+                if (item.sttStatus === 'running') {
+                    badge.className = 'dub-batch-badge run';
+                    badge.textContent = '⏳ Đang STT...';
+                } else if (item.sttStatus === 'error') {
+                    badge.className = 'dub-batch-badge err';
+                    badge.textContent = '✕ Lỗi STT';
+                    badge.title = item.errorMsg || '';
+                } else if (item.cues.length > 0) {
+                    badge.className = 'dub-batch-badge ok';
+                    badge.textContent = `✓ ${item.cues.length} câu`;
+                } else {
+                    badge.className = 'dub-batch-badge';
+                    badge.textContent = 'Chờ nhận diện';
+                }
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn-secondary btn-sm';
+                delBtn.style.cssText = 'padding:2px 7px; font-size:0.72rem; color:#fca5a5;';
+                delBtn.textContent = '✕';
+                delBtn.title = 'Xoá video này khỏi hàng đợi';
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    removeBatchItem(idx);
+                });
+
+                right.appendChild(badge);
+                right.appendChild(delBtn);
+                row.appendChild(left);
+                row.appendChild(right);
+                batchQueueList.appendChild(row);
+            });
+        }
+
+        // Step 2 Batch controls
+        if (batchAiCount) batchAiCount.textContent = String(sttDoneCount);
+        if (batchBuildPromptBtn) batchBuildPromptBtn.style.display = hasMulti ? 'inline-flex' : 'none';
+        if (batchCallAiBtn) batchCallAiBtn.style.display = hasMulti ? 'inline-flex' : 'none';
+        renderBatchVideoSwitcher(step2BatchBar, false);
+
+        // Step 3 Video Switcher Menu right under "Bước 3 · Timeline Tự Chỉnh..." & Batch Synth button
+        if (batchSynthCount) batchSynthCount.textContent = String(sttDoneCount);
+        if (batchSynthAllBtn) batchSynthAllBtn.style.display = hasMulti ? 'inline-flex' : 'none';
+        renderBatchVideoSwitcher(step3VideoMenu, true);
+
+        // Step 4 Batch Export box
+        if (batchExportCount) batchExportCount.textContent = String(total);
+        if (batchExportBox && batchExportList) {
+            batchExportBox.style.display = hasMulti ? 'block' : 'none';
+            if (hasMulti) {
+                batchExportList.innerHTML = '';
+                batchItems.forEach((item, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'dub-batch-row' + (idx === activeBatchIndex ? ' active' : '');
+                    row.addEventListener('click', () => loadBatchItemIntoWorkspace(idx));
+
+                    const left = document.createElement('div');
+                    left.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0; flex:1;';
+                    const title = document.createElement('span');
+                    title.className = 'dub-batch-row-title';
+                    title.textContent = `${idx + 1}. ${item.file?.name || item.baseName}`;
+                    left.appendChild(title);
+
+                    const right = document.createElement('div');
+                    right.style.cssText = 'display:flex; align-items:center; gap:6px; flex-shrink:0;';
+
+                    const readyCues = item.cues.filter(c => c.status === 'ready').length;
+                    const stBadge = document.createElement('span');
+                    if (item.exportStatus === 'running') {
+                        stBadge.className = 'dub-batch-badge run';
+                        stBadge.textContent = '🎬 Đang xuất...';
+                    } else if (item.exportStatus === 'done') {
+                        stBadge.className = 'dub-batch-badge ok';
+                        stBadge.textContent = '✓ Đã xuất';
+                    } else if (item.exportStatus === 'error') {
+                        stBadge.className = 'dub-batch-badge err';
+                        stBadge.textContent = '✕ Lỗi xuất';
+                    } else if (readyCues > 0) {
+                        stBadge.className = 'dub-batch-badge ok';
+                        stBadge.textContent = `✓ Sẵn sàng (${readyCues}/${item.cues.length})`;
+                    } else if (item.cues.length > 0) {
+                        stBadge.className = 'dub-batch-badge';
+                        stBadge.textContent = `Chưa tạo giọng (${item.cues.length} câu)`;
+                    } else {
+                        stBadge.className = 'dub-batch-badge';
+                        stBadge.textContent = 'Chưa STT';
+                    }
+                    right.appendChild(stBadge);
+
+                    if (item.exportedVideoUrl && item.exportedVideoFilename) {
+                        const dlBtn = document.createElement('button');
+                        dlBtn.type = 'button';
+                        dlBtn.className = 'btn-success btn-sm';
+                        dlBtn.style.cssText = 'padding:2px 8px; font-size:0.72rem;';
+                        dlBtn.textContent = '⬇ Tải';
+                        dlBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            const a = document.createElement('a');
+                            a.href = item.exportedVideoUrl;
+                            a.download = item.exportedVideoFilename;
+                            a.click();
+                        });
+                        right.appendChild(dlBtn);
+                    }
+
+                    row.appendChild(left);
+                    row.appendChild(right);
+                    batchExportList.appendChild(row);
+                });
+            }
+        }
+    }
+
+    function removeBatchItem(idx) {
+        if (idx < 0 || idx >= batchItems.length) return;
+        saveActiveProjectToBatchItem();
+        const [removed] = batchItems.splice(idx, 1);
+        revokeBatchItemUrls(removed);
+        if (batchItems.length === 0) {
+            activeBatchIndex = -1;
+            clearActiveWorkspace();
+        } else {
+            const nextIdx = Math.min(idx, batchItems.length - 1);
+            activeBatchIndex = -1;
+            loadBatchItemIntoWorkspace(nextIdx);
+        }
+        renderBatchUi();
+    }
+
+    function clearActiveWorkspace() {
+        dubVideoFile = null;
+        dubVideoUrl = null;
+        dubSeparateOrigAudioBlob = null;
+        dubSeparateOrigAudioUrl = null;
+        dubOrigAudio16k = null;
+        dubBgmBuffer = null;
+        dubBgmUrl = null;
+        dubMasterWavBuffer = null;
+        dubMasterUrl = null;
+        dubCues = [];
+        speakerRoles = {};
+        activeSpeakerFilter = '';
+        exportedVideoUrl = null;
+        exportedVideoFilename = null;
+        dubBaseName = 'video_long_tieng';
+        previewVideo.removeAttribute('src');
+        origSeparateAudio.removeAttribute('src');
+        bgmAudio.removeAttribute('src');
+        masterAudio.removeAttribute('src');
+        videoEmptyOverlay.style.display = 'flex';
+        videoFileMeta.textContent = 'Hỗ trợ .mp4, .webm, .mov, .mkv, .mp3, .wav (tối đa 300 MB/file)';
+        bgmStateTag.textContent = '(chưa tách)';
+        bgmStateTag.style.color = 'var(--muted)';
+        masterInfo.textContent = 'Chưa có bản ghép WAV tổng.';
+        if (redownloadVideoBtn) redownloadVideoBtn.style.display = 'none';
+        if (origSrtBox) origSrtBox.value = '';
+        if (rewrittenSrtBox) rewrittenSrtBox.value = '';
+        buildAiPrompt();
+        syncAllViews(false);
+        setWorkflowStep(0);
+    }
+
+    function addFilesToBatch(fileList, sourceNote = '') {
+        const files = Array.from(fileList || [])
+            .filter(f => f && ((f.type && (f.type.startsWith('video/') || f.type.startsWith('audio/'))) || MEDIA_EXT_RE.test(f.name || '')))
+            .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' }));
+
+        if (!files.length) {
+            setElStatus(step1Status, 'Không tìm thấy file Video/Audio hợp lệ trong thư mục hoặc danh sách đã chọn.', 'error');
+            return;
+        }
+        saveActiveProjectToBatchItem();
+        const firstNewIdx = batchItems.length;
+        files.forEach(f => batchItems.push(createEmptyBatchItem(f, sourceNote, null)));
+        loadBatchItemIntoWorkspace(firstNewIdx);
+        if (files.length > 1) {
+            setElStatus(step1Status, `✅ Đã nạp ${files.length} video vào hàng đợi! Bấm "⚡ Nhận diện Giọng Hàng Loạt (${batchItems.length} video)" để xử lý toàn bộ.`, 'ok');
+        }
+    }
 
     function switchDubStep(stepNum) {
         const n = Math.max(1, Math.min(4, parseInt(stepNum, 10) || 1));
@@ -499,9 +1028,18 @@
                     const chData = decoded.getChannelData(ch);
                     for (let i = 0; i < decoded.length; i++) mono[i] += chData[i] / numCh;
                 }
-                dubOrigAudio16k = resampleFloat32(mono, decoded.sampleRate, 16000);
-                renderCueTable();
-                DubTimeline.render(true);
+                const decoded16k = resampleFloat32(mono, decoded.sampleRate, 16000);
+                if (dubVideoFile === fileOrBlob || dubSeparateOrigAudioBlob === fileOrBlob) {
+                    dubOrigAudio16k = decoded16k;
+                    if (activeBatchIndex >= 0 && batchItems[activeBatchIndex]) {
+                        batchItems[activeBatchIndex].origAudio16k = decoded16k;
+                    }
+                    renderCueTable();
+                    DubTimeline.render(true);
+                } else {
+                    const matched = batchItems.find(it => it.file === fileOrBlob || it.separateAudioBlob === fileOrBlob);
+                    if (matched) matched.origAudio16k = decoded16k;
+                }
             } finally {
                 try { await ctx.close(); } catch (_) {}
             }
@@ -545,65 +1083,57 @@
 
     function handleLoadedMediaFile(file, sourceNote = '', separateAudioBlob = null) {
         if (!file) return;
-        dubVideoFile = file;
-        dubSeparateOrigAudioBlob = separateAudioBlob || null;
-        if (dubSeparateOrigAudioUrl) {
-            URL.revokeObjectURL(dubSeparateOrigAudioUrl);
-            dubSeparateOrigAudioUrl = null;
-        }
-        if (dubSeparateOrigAudioBlob) {
-            dubSeparateOrigAudioUrl = URL.createObjectURL(dubSeparateOrigAudioBlob);
-            origSeparateAudio.src = dubSeparateOrigAudioUrl;
-            origSeparateAudio.volume = parseFloat(origVolRange.value);
+        saveActiveProjectToBatchItem();
+        const item = createEmptyBatchItem(file, sourceNote, separateAudioBlob);
+        if (batchItems.length === 0) {
+            batchItems.push(item);
+            loadBatchItemIntoWorkspace(0);
         } else {
-            origSeparateAudio.removeAttribute('src');
+            batchItems.push(item);
+            loadBatchItemIntoWorkspace(batchItems.length - 1);
         }
-
-        dubBaseName = (file.name || 'video_long_tieng').replace(/\.[^.]+$/, '') || 'video_long_tieng';
-        if (dubVideoUrl) URL.revokeObjectURL(dubVideoUrl);
-        dubVideoUrl = URL.createObjectURL(file);
-
-        dubBgmBuffer = null;
-        if (dubBgmUrl) { URL.revokeObjectURL(dubBgmUrl); dubBgmUrl = null; }
-        bgmAudio.removeAttribute('src');
-        bgmStateTag.textContent = '(chưa tách)';
-        bgmStateTag.style.color = 'var(--muted)';
-
-        exportedVideoUrl = null;
-        redownloadVideoBtn.style.display = 'none';
-
-        previewVideo.src = dubVideoUrl;
-        previewVideo.volume = dubSeparateOrigAudioBlob ? 0 : parseFloat(origVolRange.value);
-        videoEmptyOverlay.style.display = 'none';
-
-        const totalBytes = file.size + (dubSeparateOrigAudioBlob ? dubSeparateOrigAudioBlob.size : 0);
+        const totalBytes = file.size + (separateAudioBlob ? separateAudioBlob.size : 0);
         const sizeMB = (totalBytes / (1024 * 1024)).toFixed(2);
-        videoFileMeta.textContent = `✅ ${file.name} (${sizeMB} MB)${sourceNote ? ' · ' + sourceNote : ''}`;
-        setWorkflowStep(0);
-
-        previewVideo.onloadedmetadata = () => {
-            const dur = isFinite(previewVideo.duration) ? formatMsShort(previewVideo.duration * 1000) : '?';
-            const dim = previewVideo.videoWidth ? `${previewVideo.videoWidth}×${previewVideo.videoHeight} · ` : '';
-            videoFileMeta.textContent = `✅ ${file.name} · ${dim}${dur} · ${sizeMB} MB`;
-            renderCueTable();
-            DubTimeline.onVideoLoaded();
-        };
-
-        decodeOriginalAudioForWaveform(dubSeparateOrigAudioBlob || file);
         setElStatus(step1Status, `✅ Đã nạp "${file.name}" (${sizeMB} MB). Bấm "⚡ 1. Nhận diện Giọng nói & Thời gian" ở cột phải để tự tách .SRT & tạo Prompt AI!`, 'ok');
     }
 
     pickVideoBtn.addEventListener('click', (e) => { e.stopPropagation(); videoFileInput.click(); });
+    pickFolderBtn?.addEventListener('click', (e) => { e.stopPropagation(); folderInput?.click(); });
     videoDropZone.addEventListener('click', () => videoFileInput.click());
     videoDropZone.addEventListener('dragover', (e) => { e.preventDefault(); videoDropZone.classList.add('dragover'); });
     videoDropZone.addEventListener('dragleave', () => videoDropZone.classList.remove('dragover'));
     videoDropZone.addEventListener('drop', (e) => {
         e.preventDefault();
         videoDropZone.classList.remove('dragover');
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) handleLoadedMediaFile(e.dataTransfer.files[0]);
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 1) {
+            addFilesToBatch(e.dataTransfer.files);
+        } else if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleLoadedMediaFile(e.dataTransfer.files[0]);
+        }
     });
     videoFileInput.addEventListener('change', () => {
-        if (videoFileInput.files[0]) handleLoadedMediaFile(videoFileInput.files[0]);
+        if (videoFileInput.files && videoFileInput.files.length > 1) {
+            addFilesToBatch(videoFileInput.files);
+        } else if (videoFileInput.files && videoFileInput.files[0]) {
+            handleLoadedMediaFile(videoFileInput.files[0]);
+        }
+        videoFileInput.value = '';
+    });
+    folderInput?.addEventListener('change', () => {
+        if (folderInput.files && folderInput.files.length > 0) {
+            addFilesToBatch(folderInput.files, 'từ Folder');
+        }
+        folderInput.value = '';
+    });
+    clearBatchQueueBtn?.addEventListener('click', () => {
+        if (!batchItems.length) return;
+        if (!confirm(`Xoá toàn bộ ${batchItems.length} video trong hàng đợi?`)) return;
+        batchItems.forEach(revokeBatchItemUrls);
+        batchItems = [];
+        activeBatchIndex = -1;
+        clearActiveWorkspace();
+        renderBatchUi();
+        setElStatus(step1Status, 'Đã xoá toàn bộ hàng đợi video.', 'info');
     });
 
     // Đồng bộ trạng thái cookies.txt & chế độ xác thực YouTube đã lưu
@@ -750,13 +1280,17 @@
 
     extractBgmNowBtn.addEventListener('click', () => extractBackgroundMusicFromVideo(false));
 
-    runSttBtn.addEventListener('click', async () => {
+    async function runSttForCurrentItem(silent = false) {
         if (!dubVideoFile) {
-            return setElStatus(step1Status, 'Vui lòng tải lên Video hoặc lấy Video từ Link ở mục 1A trước.', 'error');
+            if (!silent) setElStatus(step1Status, 'Vui lòng tải lên Video hoặc lấy Video từ Link ở mục 1A trước.', 'error');
+            return false;
         }
-        runSttBtn.disabled = true;
-        step1ProgressWrap.classList.add('visible');
-        step1ProgressFill.style.width = '15%';
+        const curItem = (activeBatchIndex >= 0 && batchItems[activeBatchIndex]) ? batchItems[activeBatchIndex] : null;
+        if (curItem) {
+            curItem.sttStatus = 'running';
+            curItem.errorMsg = '';
+            renderBatchUi();
+        }
 
         const wantVi = sttTranslateCb.checked;
         const wantDiarize = sttDiarizeCb.checked;
@@ -764,10 +1298,14 @@
         const wantBgm = extractBgmCb.checked;
         const lang = (sttLangSelect.value || 'auto').split('-')[0];
 
-        setElStatus(step1Status, `⏳ Đang giải mã âm thanh từ Video & chạy SoundText AI (Silero VAD + SenseVoice/Gipformer) để lấy mốc thời gian chuẩn...`, 'info');
+        if (!silent) {
+            step1ProgressWrap.classList.add('visible');
+            step1ProgressFill.style.width = '15%';
+            setElStatus(step1Status, `⏳ Đang giải mã âm thanh từ "${dubVideoFile.name}" & chạy SoundText AI để lấy mốc thời gian chuẩn...`, 'info');
+        }
         try {
             const rawBytes = await getEffectiveOrigAudioSource().arrayBuffer();
-            step1ProgressFill.style.width = '35%';
+            if (!silent) step1ProgressFill.style.width = '35%';
             const wavBlob = await convertAudioBytesToWavBlob(rawBytes, wantDenoise ? SAMPLE_RATE : 16000);
 
             const form = new FormData();
@@ -777,7 +1315,7 @@
             form.append('denoise', String(wantDenoise));
             form.append('diarize', String(wantDiarize));
 
-            step1ProgressFill.style.width = '55%';
+            if (!silent) step1ProgressFill.style.width = '55%';
             const res = await fetch(`${API_BASE}/api/stt/video`, { method: 'POST', body: form });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -787,7 +1325,7 @@
                 const missingVi = segs.every(s => !s.viText || s.viText.trim() === (s.text || '').trim());
                 if (missingVi) {
                     try {
-                        setElStatus(step1Status, `⏳ Đã tách ${segs.length} mốc thời gian (${data.detectedLanguage.toUpperCase()}) → Đang dịch nháp sang Tiếng Việt...`, 'info');
+                        if (!silent) setElStatus(step1Status, `⏳ Đã tách ${segs.length} mốc thời gian (${data.detectedLanguage.toUpperCase()}) → Đang dịch nháp sang Tiếng Việt...`, 'info');
                         const trRes = await fetch(`${API_BASE}/api/stt/translate`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -809,32 +1347,87 @@
                 }
             }
 
-            step1ProgressFill.style.width = wantBgm ? '78%' : '100%';
+            if (!silent) step1ProgressFill.style.width = wantBgm ? '78%' : '100%';
+            if (!isBatchItemActive(curItem) && curItem) {
+                const idxInBatch = batchItems.findIndex(it => it.id === curItem.id);
+                if (idxInBatch >= 0) loadBatchItemIntoWorkspace(idxInBatch);
+            }
             loadSegmentsIntoStudio(segs);
 
             if (wantBgm) {
-                setElStatus(step1Status, `⏳ Đã tạo ${dubCues.length} câu .SRT! Đang tách riêng Nhạc nền & SFX của video bằng AI...`, 'info');
+                if (!silent) setElStatus(step1Status, `⏳ Đã tạo ${dubCues.length} câu .SRT! Đang tách riêng Nhạc nền & SFX của video bằng AI...`, 'info');
                 await extractBackgroundMusicFromVideo(true);
             }
-            step1ProgressFill.style.width = '100%';
-            setWorkflowStep(1);
-
-            const sec = ((data.elapsedMs || 0) / 1000).toFixed(2);
-            setElStatus(
-                step1Status,
-                `✅ Đã nhận diện ${dubCues.length} phân đoạn trong ${sec}s, tự xuất .SRT gốc & tạo sẵn lệnh Prompt "${getActiveStyleLabel()}" ở Bước 2!`,
-                'ok'
-            );
-            setElStatus(
-                step2Status,
-                `✨ Đã tạo sẵn lệnh Prompt ${getActiveStyleLabel()} cho ${dubCues.length} câu! Bấm "🤖 Gọi AI Viết Lại Tự Động" hoặc "📋 Sao chép Prompt".`,
-                'ok'
-            );
+            if (curItem) {
+                curItem.sttStatus = 'done';
+                saveActiveProjectToBatchItem();
+            }
+            if (!silent) {
+                step1ProgressFill.style.width = '100%';
+                setWorkflowStep(1);
+                const sec = ((data.elapsedMs || 0) / 1000).toFixed(2);
+                setElStatus(
+                    step1Status,
+                    `✅ Đã nhận diện ${dubCues.length} phân đoạn trong ${sec}s, tự xuất .SRT gốc & tạo sẵn lệnh Prompt "${getActiveStyleLabel()}" ở Bước 2!`,
+                    'ok'
+                );
+                setElStatus(
+                    step2Status,
+                    `✨ Đã tạo sẵn lệnh Prompt ${getActiveStyleLabel()} cho ${dubCues.length} câu! Bấm "🤖 Gọi AI Viết Lại Tự Động" hoặc "📋 Sao chép Prompt".`,
+                    'ok'
+                );
+            }
+            renderBatchUi();
+            return true;
         } catch (err) {
-            setElStatus(step1Status, '❌ Lỗi nhận diện giọng nói: ' + err.message, 'error');
+            if (curItem) {
+                curItem.sttStatus = 'error';
+                curItem.errorMsg = err.message || 'Lỗi STT';
+            }
+            if (!silent) setElStatus(step1Status, '❌ Lỗi nhận diện giọng nói: ' + err.message, 'error');
+            renderBatchUi();
+            return false;
+        } finally {
+            if (!silent) setTimeout(() => step1ProgressWrap.classList.remove('visible'), 1200);
+        }
+    }
+
+    runSttBtn.addEventListener('click', async () => {
+        runSttBtn.disabled = true;
+        if (batchSttBtn) batchSttBtn.disabled = true;
+        try {
+            await runSttForCurrentItem(false);
         } finally {
             runSttBtn.disabled = false;
-            setTimeout(() => step1ProgressWrap.classList.remove('visible'), 1200);
+            if (batchSttBtn) batchSttBtn.disabled = false;
+        }
+    });
+
+    batchSttBtn?.addEventListener('click', async () => {
+        if (!batchItems.length) return setElStatus(step1Status, 'Chưa có video nào trong hàng đợi.', 'error');
+        runSttBtn.disabled = true;
+        batchSttBtn.disabled = true;
+        step1ProgressWrap.classList.add('visible');
+        step1ProgressFill.style.width = '0%';
+
+        let okCount = 0;
+        try {
+            for (let i = 0; i < batchItems.length; i++) {
+                const it = batchItems[i];
+                loadBatchItemIntoWorkspace(i);
+                setElStatus(step1Status, `⚡ [Hàng loạt ${i + 1}/${batchItems.length}] Đang nhận diện giọng nói & tách SRT cho "${it.file?.name || it.baseName}"...`, 'info');
+                const ok = await runSttForCurrentItem(true);
+                if (ok) okCount++;
+                step1ProgressFill.style.width = `${Math.round(((i + 1) / batchItems.length) * 100)}%`;
+            }
+            if (batchItems.length > 0) loadBatchItemIntoWorkspace(0);
+            setWorkflowStep(1);
+            setElStatus(step1Status, `✅ Hoàn tất nhận diện hàng loạt: ${okCount}/${batchItems.length} video đã có .SRT & Prompt AI! Chuyển sang Bước 2 để viết lại kịch bản hàng loạt.`, 'ok');
+            setElStatus(step2Status, `✨ Đã tạo sẵn Prompt cho ${okCount} video! Bạn có thể bấm "🤖 Gọi AI Viết Lại Hàng Loạt" ngay.`, 'ok');
+        } finally {
+            runSttBtn.disabled = false;
+            batchSttBtn.disabled = false;
+            setTimeout(() => step1ProgressWrap.classList.remove('visible'), 1500);
         }
     });
 
@@ -863,20 +1456,12 @@
     });
 
     resetAllBtn.addEventListener('click', () => {
-        if (dubCues.length && !confirm('Xoá toàn bộ phân đoạn và làm mới dự án lồng tiếng hiện tại?')) return;
-        dubCues.forEach(c => { if (c.url) URL.revokeObjectURL(c.url); });
-        dubCues = [];
-        speakerRoles = {};
-        activeSpeakerFilter = '';
-        dubMasterWavBuffer = null;
-        if (dubMasterUrl) { URL.revokeObjectURL(dubMasterUrl); dubMasterUrl = null; }
-        masterAudio.removeAttribute('src');
-        masterInfo.textContent = 'Chưa có bản ghép WAV tổng.';
-        origSrtBox.value = '';
-        rewrittenSrtBox.value = '';
-        buildAiPrompt();
-        syncAllViews(false);
-        setWorkflowStep(0);
+        if ((dubCues.length || batchItems.length) && !confirm('Xoá toàn bộ hàng đợi, phân đoạn và làm mới dự án lồng tiếng hiện tại?')) return;
+        batchItems.forEach(revokeBatchItemUrls);
+        batchItems = [];
+        activeBatchIndex = -1;
+        clearActiveWorkspace();
+        renderBatchUi();
         setElStatus(step1Status, 'Đã làm mới dự án.', 'info');
     });
 
@@ -1045,6 +1630,9 @@ ${srtWithHints}
 --- KẾT THÚC ---`;
 
         aiPromptBox.value = prompt;
+        if (!isSwitchingBatchItem && activeBatchIndex >= 0 && batchItems[activeBatchIndex]) {
+            batchItems[activeBatchIndex].aiPromptText = prompt;
+        }
         return prompt;
     }
 
@@ -1210,18 +1798,22 @@ ${srtWithHints}
             .trim();
     }
 
-    callAiBtn.addEventListener('click', async () => {
+    async function callAiForCurrentItem(silent = false) {
         if (!dubCues.length && !aiPromptBox.value.trim()) {
-            return setElStatus(step2Status, 'Chưa có dữ liệu .SRT. Hãy chạy Bước 1 hoặc nhập file .SRT trước.', 'error');
+            if (!silent) setElStatus(step2Status, 'Chưa có dữ liệu .SRT. Hãy chạy Bước 1 hoặc nhập file .SRT trước.', 'error');
+            return false;
         }
-        const userPrompt = aiPromptBox.value.trim() || buildAiPrompt();
+        const curItem = (activeBatchIndex >= 0 && batchItems[activeBatchIndex]) ? batchItems[activeBatchIndex] : null;
+        if (curItem) {
+            curItem.aiStatus = 'running';
+            renderBatchUi();
+        }
+        const userPrompt = buildAiPrompt() || aiPromptBox.value.trim();
         saveAiSettings();
 
-        callAiBtn.disabled = true;
-        const origLabel = callAiBtn.textContent;
-        callAiBtn.textContent = '⏳ AI đang viết lại kịch bản...';
-        setElStatus(step2Status, `⏳ Đang gửi ${dubCues.length} câu tới ${aiProviderSelect.value.toUpperCase()} (${aiModelInput.value}) để viết lại theo phong cách "${getActiveStyleLabel()}"...`, 'info');
-
+        if (!silent) {
+            setElStatus(step2Status, `⏳ Đang gửi ${dubCues.length} câu tới ${aiProviderSelect.value.toUpperCase()} (${aiModelInput.value}) để viết lại theo phong cách "${getActiveStyleLabel()}"...`, 'info');
+        }
         try {
             const res = await fetch(`${API_BASE}/api/dub/ai-rewrite`, {
                 method: 'POST',
@@ -1239,18 +1831,97 @@ ${srtWithHints}
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
+            if (!isBatchItemActive(curItem) && curItem) {
+                const idxInBatch = batchItems.findIndex(it => it.id === curItem.id);
+                if (idxInBatch >= 0) loadBatchItemIntoWorkspace(idxInBatch);
+            }
             rewrittenSrtBox.value = data.cleanSrt || data.content || '';
             const ok = applyRewrittenSrtToCues(rewrittenSrtBox.value);
-            if (ok) {
+            if (ok && curItem) {
+                curItem.aiStatus = 'done';
+                saveActiveProjectToBatchItem();
+            }
+            if (ok && !silent) {
                 switchAiSubtab('rewritesrt');
                 const sec = ((data.elapsedMs || 0) / 1000).toFixed(2);
                 setElStatus(step2Status, `✅ ${data.modelUsed} đã viết lại toàn bộ ${dubCues.length} câu phong cách "${getActiveStyleLabel()}" trong ${sec}s & cập nhật vào Timeline!`, 'ok');
             }
+            renderBatchUi();
+            return ok;
         } catch (err) {
-            setElStatus(step2Status, '❌ ' + err.message, 'error');
+            if (curItem) {
+                curItem.aiStatus = 'error';
+                curItem.errorMsg = err.message || 'Lỗi AI';
+            }
+            if (!silent) setElStatus(step2Status, '❌ ' + err.message, 'error');
+            renderBatchUi();
+            return false;
+        }
+    }
+
+    callAiBtn.addEventListener('click', async () => {
+        callAiBtn.disabled = true;
+        if (batchCallAiBtn) batchCallAiBtn.disabled = true;
+        const origLabel = callAiBtn.textContent;
+        callAiBtn.textContent = '⏳ AI đang viết lại kịch bản...';
+        try {
+            await callAiForCurrentItem(false);
         } finally {
             callAiBtn.disabled = false;
+            if (batchCallAiBtn) batchCallAiBtn.disabled = false;
             callAiBtn.textContent = origLabel;
+        }
+    });
+
+    batchBuildPromptBtn?.addEventListener('click', () => {
+        const readyItems = batchItems.filter(it => it.cues && it.cues.length > 0);
+        if (!readyItems.length) {
+            return setElStatus(step2Status, 'Chưa có video nào được nhận diện .SRT ở Bước 1.', 'error');
+        }
+        const prevIdx = activeBatchIndex;
+        let built = 0;
+        for (let i = 0; i < batchItems.length; i++) {
+            if (batchItems[i].cues && batchItems[i].cues.length > 0) {
+                loadBatchItemIntoWorkspace(i);
+                buildAiPrompt();
+                saveActiveProjectToBatchItem();
+                built++;
+            }
+        }
+        if (prevIdx >= 0 && prevIdx < batchItems.length) loadBatchItemIntoWorkspace(prevIdx);
+        setElStatus(step2Status, `✅ Đã tự động tạo Prompt "${getActiveStyleLabel()}" cho toàn bộ ${built} video!`, 'ok');
+    });
+
+    batchCallAiBtn?.addEventListener('click', async () => {
+        const indices = [];
+        batchItems.forEach((it, idx) => {
+            if (it.cues && it.cues.length > 0) indices.push(idx);
+        });
+        if (!indices.length) {
+            return setElStatus(step2Status, 'Chưa có video nào có .SRT để gọi AI. Hãy chạy Bước 1 trước.', 'error');
+        }
+        callAiBtn.disabled = true;
+        batchCallAiBtn.disabled = true;
+        const origBatchLabel = batchCallAiBtn.innerHTML;
+        let okCount = 0;
+        try {
+            for (let k = 0; k < indices.length; k++) {
+                const idx = indices[k];
+                const it = batchItems[idx];
+                loadBatchItemIntoWorkspace(idx);
+                batchCallAiBtn.textContent = `⏳ Đang viết lại ${k + 1}/${indices.length}...`;
+                setElStatus(step2Status, `🤖 [Hàng loạt ${k + 1}/${indices.length}] Tự động viết Prompt & gọi AI "${getActiveStyleLabel()}" cho "${it.file?.name || it.baseName}"...`, 'info');
+                const ok = await callAiForCurrentItem(true);
+                if (ok) okCount++;
+            }
+            if (indices.length > 0) loadBatchItemIntoWorkspace(indices[0]);
+            setWorkflowStep(2);
+            setElStatus(step2Status, `✅ Hoàn tất AI viết lại hàng loạt ${okCount}/${indices.length} video phong cách "${getActiveStyleLabel()}"! Bấm sang Bước 3 để chỉnh từng video.`, 'ok');
+        } finally {
+            callAiBtn.disabled = false;
+            batchCallAiBtn.disabled = false;
+            batchCallAiBtn.innerHTML = origBatchLabel;
+            renderBatchUi();
         }
     });
 
@@ -1604,6 +2275,7 @@ ${srtWithHints}
         const selSpeaker = document.getElementById('dubTlSelSpeaker');
         const selStart = document.getElementById('dubTlSelStart');
         const selEnd = document.getElementById('dubTlSelEnd');
+        const selVoiceSelect = document.getElementById('dubTlSelVoiceSelect');
         const selVoiceBtn = document.getElementById('dubTlSelVoiceBtn');
         const selStyle = document.getElementById('dubTlSelStyle');
         const selSpeed = document.getElementById('dubTlSelSpeed');
@@ -1652,8 +2324,24 @@ ${srtWithHints}
                 selStart.value = formatMsSrt(c.startMs);
                 selEnd.value = formatMsSrt(c.endMs);
                 selVoiceBtn.textContent = c.voiceId
-                    ? `🎯 ${getVoiceDisplayLabel(c.voiceId)}`
-                    : `🎙️ Theo vai (${getVoiceDisplayLabel(resolveVoiceForCue(c))})`;
+                    ? `🎙️ ${getVoiceDisplayLabel(c.voiceId)}`
+                    : `🎙️ Kho giọng`;
+                if (selVoiceSelect) {
+                    const voices = getAllVoices();
+                    const roleVoice = resolveVoiceForCue({ ...c, voiceId: '' });
+                    selVoiceSelect.innerHTML = '';
+                    const defOpt = document.createElement('option');
+                    defOpt.value = '';
+                    defOpt.textContent = `Theo vai (${getVoiceDisplayLabel(roleVoice)})`;
+                    selVoiceSelect.appendChild(defOpt);
+                    voices.forEach(v => {
+                        const o = document.createElement('option');
+                        o.value = v.id;
+                        o.textContent = getVoiceDisplayLabel(v.id);
+                        selVoiceSelect.appendChild(o);
+                    });
+                    selVoiceSelect.value = c.voiceId || '';
+                }
                 selStyle.value = c.style || '';
                 selSpeed.value = String(c.userSpeed || 1);
                 if (selText !== document.activeElement) selText.value = c.text || '';
@@ -1687,10 +2375,20 @@ ${srtWithHints}
             }
         }
 
-        function updatePlayhead(sec) {
+        const tlScrollEl = document.getElementById('dubTlScroll');
+
+        function updatePlayhead(sec, autoScroll = false) {
             playheadSec = Math.max(0, sec || 0);
-            if (playheadEl) playheadEl.style.left = `${Math.round(playheadSec * pxPerSec)}px`;
+            const leftPx = Math.round(playheadSec * pxPerSec);
+            if (playheadEl) playheadEl.style.left = `${leftPx}px`;
             if (playheadTimeEl) playheadTimeEl.textContent = formatMsShort(playheadSec * 1000);
+            if (autoScroll && tlScrollEl) {
+                const viewLeft = tlScrollEl.scrollLeft;
+                const viewRight = viewLeft + tlScrollEl.clientWidth;
+                if (leftPx < viewLeft + 20 || leftPx > viewRight - 60) {
+                    tlScrollEl.scrollLeft = Math.max(0, leftPx - Math.round(tlScrollEl.clientWidth * 0.25));
+                }
+            }
             updateSubOverlay(playheadSec);
         }
 
@@ -2026,18 +2724,31 @@ ${srtWithHints}
             extractFilmstrip();
         }
 
-        if (rulerEl) {
-            const scrub = (e) => {
-                const rect = rulerEl.getBoundingClientRect();
-                const sec = Math.max(0, (e.clientX - rect.left) / pxPerSec);
-                updatePlayhead(sec);
-                if (previewVideo && isFinite(previewVideo.duration)) {
-                    previewVideo.currentTime = Math.min(previewVideo.duration, sec);
-                }
-            };
-            rulerEl.addEventListener('mousedown', (e) => {
-                scrub(e);
-                const onMove = (ev) => scrub(ev);
+        const scrubAtClientX = (clientX) => {
+            if (!rulerEl) return;
+            const rect = rulerEl.getBoundingClientRect();
+            const sec = Math.max(0, (clientX - rect.left) / pxPerSec);
+            updatePlayhead(sec, false);
+            if (previewVideo && isFinite(previewVideo.duration)) {
+                previewVideo.currentTime = Math.min(previewVideo.duration, sec);
+            }
+            if (masterAudio && masterAudio.src && isFinite(masterAudio.duration)) {
+                masterAudio.currentTime = Math.min(masterAudio.duration, sec);
+            }
+            if (bgmAudio && bgmAudio.src && isFinite(bgmAudio.duration)) {
+                bgmAudio.currentTime = Math.min(bgmAudio.duration, sec);
+            }
+            if (dubSeparateOrigAudioUrl && isFinite(origSeparateAudio.duration)) {
+                origSeparateAudio.currentTime = Math.min(origSeparateAudio.duration, sec);
+            }
+        };
+
+        [rulerEl, videoCanvas, origWaveCanvas, dubWaveCanvas].forEach(el => {
+            if (!el) return;
+            el.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                scrubAtClientX(e.clientX);
+                const onMove = (ev) => scrubAtClientX(ev.clientX);
                 const onUp = () => {
                     window.removeEventListener('mousemove', onMove);
                     window.removeEventListener('mouseup', onUp);
@@ -2045,7 +2756,7 @@ ${srtWithHints}
                 window.addEventListener('mousemove', onMove);
                 window.addEventListener('mouseup', onUp);
             });
-        }
+        });
 
         zoomRange.addEventListener('input', () => {
             pxPerSec = parseInt(zoomRange.value, 10) || 95;
@@ -2187,7 +2898,19 @@ ${srtWithHints}
         selStart.addEventListener('change', applyQuickTime);
         selEnd.addEventListener('change', applyQuickTime);
 
-        selVoiceBtn.addEventListener('click', () => {
+        selVoiceSelect?.addEventListener('change', () => {
+            if (selectedIdx < 0 || selectedIdx >= dubCues.length) return;
+            const c = dubCues[selectedIdx];
+            c.voiceId = selVoiceSelect.value || '';
+            if (c.status === 'ready') c.status = 'pending';
+            saveActiveProjectToBatchItem();
+            renderCueTable();
+            updateToolbarButtons();
+            DubTimeline.render(false);
+        });
+
+        selVoiceBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
             if (selectedIdx < 0 || selectedIdx >= dubCues.length) return;
             const c = dubCues[selectedIdx];
             openVoicePicker({
@@ -2195,8 +2918,10 @@ ${srtWithHints}
                 onSelect: (vid) => {
                     c.voiceId = vid;
                     if (c.status === 'ready') c.status = 'pending';
+                    saveActiveProjectToBatchItem();
                     renderCueTable();
                     updateToolbarButtons();
+                    DubTimeline.render(false);
                 }
             });
         });
@@ -2921,6 +3646,7 @@ ${srtWithHints}
         } else {
             DubTimeline.render(true);
         }
+        if (!isSwitchingBatchItem) renderBatchUi();
     }
 
     copyOrigToDubBtn.addEventListener('click', () => {
@@ -2960,21 +3686,29 @@ ${srtWithHints}
     });
 
     // ==================== SYNTHESIZE CUES & BUILD FREE-POSITION MASTER WAV ====================
-    async function synthesizeSingleDubCue(idx, signal = undefined) {
-        const c = dubCues[idx];
+    async function synthesizeSingleDubCue(idx, signal = undefined, targetItem = null) {
+        const item = targetItem || ((activeBatchIndex >= 0 && batchItems[activeBatchIndex]) ? batchItems[activeBatchIndex] : null);
+        const cuesArr = item ? item.cues : dubCues;
+        const c = cuesArr[idx];
         if (!c || !(c.text || '').trim()) return;
-        const voice = resolveVoiceForCue(c);
+        const rolesMap = item ? (item.speakerRoles || {}) : speakerRoles;
+        const defVoice = (item && item.defaultVoiceId) ? item.defaultVoiceId : (defaultVoiceSelect.value || (getAllVoices()[0]?.id || ''));
+        const defStyle = (item && item.defaultStyle) ? item.defaultStyle : (defaultStyleSelect.value || 'doc_truyen');
+        const voice = c.voiceId || rolesMap[c.speaker || 'S1']?.voiceId || defVoice;
         if (!voice) {
-            setElStatus(step3Status, 'Vui lòng chọn Giọng lồng mặc định trước.', 'error');
+            if (isBatchItemActive(item)) setElStatus(step3Status, 'Vui lòng chọn Giọng lồng mặc định trước.', 'error');
             return;
         }
-        const style = resolveStyleForCue(c);
+        const style = c.style || rolesMap[c.speaker || 'S1']?.style || defStyle;
         c.status = 'generating';
-        renderCharacterFilterTable();
-        renderCueTable();
+        if (isBatchItemActive(item)) {
+            renderCharacterFilterTable();
+            renderCueTable();
+        }
 
         try {
-            const { arrayBuffer } = await fetchTtsWithCache(c.text.trim(), voice, getTemperature(), signal, style);
+            const dubEngine = defaultEngineSelect?.value || 'vieoffine';
+            const { arrayBuffer } = await fetchTtsWithCache(c.text.trim(), voice, getTemperature(), signal, style, dubEngine);
             if (c.url) URL.revokeObjectURL(c.url);
             c.arrayBuffer = arrayBuffer;
             c.url = URL.createObjectURL(new Blob([arrayBuffer], { type: 'audio/wav' }));
@@ -2985,10 +3719,12 @@ ${srtWithHints}
         } catch (err) {
             if (err.name === 'AbortError') throw err;
             c.status = 'error';
-            setElStatus(step3Status, `Lỗi tạo giọng câu #${idx + 1}: ${err.message}`, 'error');
+            if (isBatchItemActive(item)) setElStatus(step3Status, `Lỗi tạo giọng câu #${idx + 1}: ${err.message}`, 'error');
         }
-        renderCharacterFilterTable();
-        renderCueTable();
+        if (isBatchItemActive(item)) {
+            renderCharacterFilterTable();
+            renderCueTable();
+        }
     }
 
     function rebuildDubMasterWav() {
@@ -3083,6 +3819,39 @@ ${srtWithHints}
         return dubMasterWavBuffer;
     }
 
+    async function synthAllForCurrentItem(signal, silent = false, targetItem = null) {
+        const curItem = targetItem || ((activeBatchIndex >= 0 && batchItems[activeBatchIndex]) ? batchItems[activeBatchIndex] : null);
+        const cuesArr = curItem ? curItem.cues : dubCues;
+        if (!cuesArr.length) return 0;
+        if (curItem) {
+            curItem.ttsStatus = 'running';
+            renderBatchUi();
+        }
+        let done = 0;
+        for (let i = 0; i < cuesArr.length; i++) {
+            if (signal && signal.aborted) break;
+            if (!silent && isBatchItemActive(curItem)) {
+                setElStatus(step3Status, `🎙️ Đang tổng hợp giọng lồng câu ${i + 1}/${cuesArr.length} ([${getSpeakerShortTag(cuesArr[i].speaker || 'S1')}])...`, 'info');
+                synthProgressFill.style.width = `${Math.round(((i + 1) / cuesArr.length) * 100)}%`;
+            }
+            await synthesizeSingleDubCue(i, signal, curItem);
+            if (cuesArr[i].status === 'ready') done++;
+        }
+        if (done > 0) {
+            if (!isBatchItemActive(curItem) && curItem) {
+                const idxInBatch = batchItems.findIndex(it => it.id === curItem.id);
+                if (idxInBatch >= 0) loadBatchItemIntoWorkspace(idxInBatch);
+            }
+            rebuildDubMasterWav();
+            if (curItem) {
+                curItem.ttsStatus = 'done';
+                saveActiveProjectToBatchItem();
+            }
+        }
+        renderBatchUi();
+        return done;
+    }
+
     synthAllBtn.addEventListener('click', async () => {
         if (!dubCues.length) return setElStatus(step3Status, 'Chưa có câu thoại nào trên Timeline.', 'error');
         if (!defaultVoiceSelect.value && !getAllVoices().length) {
@@ -3092,31 +3861,70 @@ ${srtWithHints}
         if (synthAbortCtrl) synthAbortCtrl.abort();
         synthAbortCtrl = new AbortController();
         synthAllBtn.disabled = true;
+        if (batchSynthAllBtn) batchSynthAllBtn.disabled = true;
         stopSynthBtn.style.display = 'inline-flex';
         synthProgressWrap.classList.add('visible');
         synthProgressFill.style.width = '0%';
 
         let done = 0;
         try {
-            for (let i = 0; i < dubCues.length; i++) {
-                if (synthAbortCtrl.signal.aborted) break;
-                setElStatus(step3Status, `🎙️ Đang tổng hợp giọng lồng câu ${i + 1}/${dubCues.length} ([${getSpeakerShortTag(dubCues[i].speaker || 'S1')}])...`, 'info');
-                await synthesizeSingleDubCue(i, synthAbortCtrl.signal);
-                if (dubCues[i].status === 'ready') done++;
-                synthProgressFill.style.width = `${Math.round(((i + 1) / dubCues.length) * 100)}%`;
-            }
+            done = await synthAllForCurrentItem(synthAbortCtrl.signal, false);
             if (done > 0) {
-                rebuildDubMasterWav();
                 setElStatus(step3Status, `✅ Hoàn tất tổng hợp ${done}/${dubCues.length} câu! Bạn có thể kéo thả khối hoặc thanh trượt để chỉnh vị trí phát tuỳ ý.`, 'ok');
                 refreshCacheStats();
             }
         } catch (err) {
             if (err.name === 'AbortError') {
-                if (done > 0) rebuildDubMasterWav();
-                setElStatus(step3Status, `Đã dừng (đã tạo ${done}/${dubCues.length} câu).`, 'info');
+                if (dubCues.some(c => c.arrayBuffer)) rebuildDubMasterWav();
+                setElStatus(step3Status, `Đã dừng tổng hợp giọng.`, 'info');
             }
         } finally {
             synthAllBtn.disabled = false;
+            if (batchSynthAllBtn) batchSynthAllBtn.disabled = false;
+            stopSynthBtn.style.display = 'none';
+        }
+    });
+
+    batchSynthAllBtn?.addEventListener('click', async () => {
+        const indices = [];
+        batchItems.forEach((it, idx) => {
+            if (it.cues && it.cues.length > 0) indices.push(idx);
+        });
+        if (!indices.length) return setElStatus(step3Status, 'Chưa có video nào có câu thoại để tạo giọng.', 'error');
+        if (!defaultVoiceSelect.value && !getAllVoices().length) {
+            return setElStatus(step3Status, 'Chưa tải được danh sách giọng đọc.', 'error');
+        }
+
+        if (synthAbortCtrl) synthAbortCtrl.abort();
+        synthAbortCtrl = new AbortController();
+        synthAllBtn.disabled = true;
+        batchSynthAllBtn.disabled = true;
+        stopSynthBtn.style.display = 'inline-flex';
+        synthProgressWrap.classList.add('visible');
+        synthProgressFill.style.width = '0%';
+
+        let okVideos = 0;
+        try {
+            for (let k = 0; k < indices.length; k++) {
+                if (synthAbortCtrl.signal.aborted) break;
+                const idx = indices[k];
+                const it = batchItems[idx];
+                loadBatchItemIntoWorkspace(idx);
+                setElStatus(step3Status, `🎙️ [Hàng loạt ${k + 1}/${indices.length}] Đang tạo giọng lồng "${it.file?.name || it.baseName}" (${dubCues.length} câu)...`, 'info');
+                const done = await synthAllForCurrentItem(synthAbortCtrl.signal, true);
+                if (done > 0) okVideos++;
+                synthProgressFill.style.width = `${Math.round(((k + 1) / indices.length) * 100)}%`;
+            }
+            if (indices.length > 0) loadBatchItemIntoWorkspace(indices[0]);
+            setElStatus(step3Status, `✅ Hoàn tất tạo giọng hàng loạt cho ${okVideos}/${indices.length} video! Sang Bước 4 để xuất hàng loạt.`, 'ok');
+            refreshCacheStats();
+        } catch (err) {
+            if (err.name === 'AbortError') {
+                setElStatus(step3Status, 'Đã dừng tạo giọng hàng loạt.', 'info');
+            }
+        } finally {
+            synthAllBtn.disabled = false;
+            batchSynthAllBtn.disabled = false;
             stopSynthBtn.style.display = 'none';
         }
     });
@@ -3154,6 +3962,31 @@ ${srtWithHints}
         masterAudio.volume = Math.min(1, v);
     });
 
+    let playheadRafId = 0;
+    function startPlayheadSyncLoop() {
+        if (playheadRafId) return;
+        const tick = () => {
+            const vidPlaying = previewVideo && !previewVideo.paused && !previewVideo.ended;
+            const masPlaying = masterAudio && !masterAudio.paused && !masterAudio.ended;
+            if (vidPlaying) {
+                DubTimeline.updatePlayhead(previewVideo.currentTime, true);
+                playheadRafId = requestAnimationFrame(tick);
+                return;
+            }
+            if (masPlaying) {
+                const t = masterAudio.currentTime;
+                DubTimeline.updatePlayhead(t, true);
+                if (previewVideo && isFinite(previewVideo.duration) && Math.abs(previewVideo.currentTime - t) > 0.25) {
+                    try { previewVideo.currentTime = Math.min(previewVideo.duration, t); } catch (_) {}
+                }
+                playheadRafId = requestAnimationFrame(tick);
+                return;
+            }
+            playheadRafId = 0;
+        };
+        playheadRafId = requestAnimationFrame(tick);
+    }
+
     previewVideo.addEventListener('play', () => {
         const t = previewVideo.currentTime;
         const ov = parseFloat(origVolRange.value);
@@ -3177,6 +4010,7 @@ ${srtWithHints}
             bgmAudio.volume = Math.min(1, parseFloat(bgmVolRange.value));
             bgmAudio.play().catch(() => {});
         }
+        startPlayheadSyncLoop();
     });
     previewVideo.addEventListener('pause', () => {
         if (!masterAudio.paused) masterAudio.pause();
@@ -3185,13 +4019,43 @@ ${srtWithHints}
     });
     previewVideo.addEventListener('seeked', () => {
         const t = previewVideo.currentTime;
-        if (masterAudio.src) masterAudio.currentTime = t;
-        if (bgmAudio.src) bgmAudio.currentTime = t;
-        if (dubSeparateOrigAudioUrl) origSeparateAudio.currentTime = t;
-        DubTimeline.updatePlayhead(t);
+        if (masterAudio.src && masterAudio.paused) masterAudio.currentTime = t;
+        if (bgmAudio.src && bgmAudio.paused) bgmAudio.currentTime = t;
+        if (dubSeparateOrigAudioUrl && origSeparateAudio.paused) origSeparateAudio.currentTime = t;
+        DubTimeline.updatePlayhead(t, false);
     });
     previewVideo.addEventListener('timeupdate', () => {
-        DubTimeline.updatePlayhead(previewVideo.currentTime);
+        DubTimeline.updatePlayhead(previewVideo.currentTime, true);
+    });
+
+    masterAudio.addEventListener('play', () => {
+        if (previewVideo.paused) {
+            const t = masterAudio.currentTime;
+            if (bgmAudio.src && parseFloat(bgmVolRange.value) > 0.01 && bgmAudio.paused) {
+                bgmAudio.currentTime = t;
+                bgmAudio.volume = Math.min(1, parseFloat(bgmVolRange.value));
+                bgmAudio.play().catch(() => {});
+            }
+            startPlayheadSyncLoop();
+        }
+    });
+    masterAudio.addEventListener('pause', () => {
+        if (previewVideo.paused && !bgmAudio.paused) bgmAudio.pause();
+    });
+    masterAudio.addEventListener('seeked', () => {
+        if (previewVideo.paused) {
+            const t = masterAudio.currentTime;
+            if (previewVideo && isFinite(previewVideo.duration)) {
+                try { previewVideo.currentTime = Math.min(previewVideo.duration, t); } catch (_) {}
+            }
+            if (bgmAudio.src) bgmAudio.currentTime = t;
+            DubTimeline.updatePlayhead(t, false);
+        }
+    });
+    masterAudio.addEventListener('timeupdate', () => {
+        if (previewVideo.paused) {
+            DubTimeline.updatePlayhead(masterAudio.currentTime, true);
+        }
     });
 
     // ==================== STEP 4: EXPORT SRT, WAV & FULL DUBBED VIDEO ====================
@@ -3278,13 +4142,21 @@ ${srtWithHints}
         ctx.restore();
     }
 
-    exportVideoFinalBtn.addEventListener('click', async () => {
+    async function exportVideoForCurrentItem(autoDownload = true, prefixLabel = '') {
         if (!dubVideoFile || !dubVideoUrl) {
-            return setElStatus(exportStatus, 'Vui lòng nạp Video ở Bước 1 trước khi xuất.', 'error');
+            setElStatus(exportStatus, 'Vui lòng nạp Video ở Bước 1 trước khi xuất.', 'error');
+            return false;
         }
         if (!dubMasterWavBuffer) rebuildDubMasterWav();
         if (!dubMasterWavBuffer) {
-            return setElStatus(exportStatus, 'Chưa có giọng lồng tiếng. Hãy bấm "🎙️ 3. Tạo Giọng Lồng Tiếng Toàn Bộ" ở Bước 3 trước.', 'error');
+            setElStatus(exportStatus, 'Chưa có giọng lồng tiếng. Hãy bấm "🎙️ 3. Tạo Giọng Lồng Tiếng Toàn Bộ" ở Bước 3 trước.', 'error');
+            return false;
+        }
+
+        const curItem = (activeBatchIndex >= 0 && batchItems[activeBatchIndex]) ? batchItems[activeBatchIndex] : null;
+        if (curItem) {
+            curItem.exportStatus = 'running';
+            renderBatchUi();
         }
 
         const origVol = parseFloat(origVolRange.value);
@@ -3293,12 +4165,9 @@ ${srtWithHints}
         const burnSubs = burnSubCb.checked;
 
         let cancelled = false;
-        exportVideoFinalBtn.disabled = true;
-        cancelExportVideoBtn.style.display = 'inline-flex';
-        redownloadVideoBtn.style.display = 'none';
         exportProgressWrap.classList.add('visible');
         exportProgressFill.style.width = '0%';
-        setElStatus(exportStatus, '⏳ Đang khởi tạo bộ trộn 3 kênh âm thanh & luồng Video...', 'info');
+        setElStatus(exportStatus, `${prefixLabel}⏳ Đang khởi tạo bộ trộn 3 kênh âm thanh & luồng Video "${dubVideoFile.name}"...`, 'info');
 
         let audioCtx = null;
         let offVideo = null;
@@ -3414,7 +4283,7 @@ ${srtWithHints}
             offVideo.ontimeupdate = () => {
                 const pct = Math.min(99, Math.round((offVideo.currentTime / duration) * 100));
                 exportProgressFill.style.width = `${pct}%`;
-                setElStatus(exportStatus, `🎬 Đang kết xuất Video lồng tiếng (${burnSubs ? 'Hardsub + ' : ''}3 kênh âm thanh): ${formatMsShort(offVideo.currentTime * 1000)} / ${formatMsShort(duration * 1000)} (${pct}%)...`, 'info');
+                setElStatus(exportStatus, `${prefixLabel}🎬 Đang kết xuất "${dubBaseName}": ${formatMsShort(offVideo.currentTime * 1000)} / ${formatMsShort(duration * 1000)} (${pct}%)...`, 'info');
             };
 
             const endedPromise = new Promise(resolve => { offVideo.onended = resolve; });
@@ -3436,31 +4305,123 @@ ${srtWithHints}
             await stoppedPromise;
 
             if (cancelled) {
+                if (curItem) curItem.exportStatus = 'pending';
                 setElStatus(exportStatus, 'Đã huỷ kết xuất video.', 'info');
-                return;
+                return 'cancelled';
             }
 
             exportProgressFill.style.width = '100%';
             const outBlob = new Blob(chunks, { type: chosen.mime || 'video/webm' });
             const outName = `${dubBaseName}_${selectedStyleKey}_dubbed.${chosen.ext}`;
 
-            if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
+            if (!curItem && exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
+            if (curItem && curItem.exportedVideoUrl) URL.revokeObjectURL(curItem.exportedVideoUrl);
             exportedVideoUrl = URL.createObjectURL(outBlob);
             exportedVideoFilename = outName;
             redownloadVideoBtn.style.display = 'inline-flex';
+            if (curItem) {
+                curItem.exportedVideoUrl = exportedVideoUrl;
+                curItem.exportedVideoFilename = outName;
+                curItem.exportStatus = 'done';
+                saveActiveProjectToBatchItem();
+            }
 
-            triggerBlobDownload(outBlob, outName);
+            if (autoDownload) triggerBlobDownload(outBlob, outName);
             const mb = (outBlob.size / (1024 * 1024)).toFixed(2);
             setElStatus(exportStatus, `✅ Xuất thành công Video lồng tiếng "${outName}" (${mb} MB)!`, 'ok');
+            renderBatchUi();
+            return true;
         } catch (err) {
+            if (curItem) {
+                curItem.exportStatus = 'error';
+                curItem.errorMsg = err.message || 'Lỗi xuất video';
+            }
             if (!cancelled) setElStatus(exportStatus, '❌ Lỗi xuất video: ' + err.message, 'error');
+            renderBatchUi();
+            return false;
         } finally {
             exportCancelFn = null;
             if (renderTimer) clearInterval(renderTimer);
-            exportVideoFinalBtn.disabled = false;
-            cancelExportVideoBtn.style.display = 'none';
             if (offVideo && offVideo.parentNode) offVideo.parentNode.removeChild(offVideo);
             if (audioCtx) { try { await audioCtx.close(); } catch (_) {} }
+        }
+    }
+
+    exportVideoFinalBtn.addEventListener('click', async () => {
+        exportVideoFinalBtn.disabled = true;
+        if (batchExportVideoBtn) batchExportVideoBtn.disabled = true;
+        cancelExportVideoBtn.style.display = 'inline-flex';
+        redownloadVideoBtn.style.display = 'none';
+        try {
+            await exportVideoForCurrentItem(true, '');
+        } finally {
+            exportVideoFinalBtn.disabled = false;
+            if (batchExportVideoBtn) batchExportVideoBtn.disabled = false;
+            cancelExportVideoBtn.style.display = 'none';
+        }
+    });
+
+    batchExportSrtBtn?.addEventListener('click', async () => {
+        const prevIdx = activeBatchIndex;
+        let count = 0;
+        for (let i = 0; i < batchItems.length; i++) {
+            if (batchItems[i].cues && batchItems[i].cues.length > 0) {
+                loadBatchItemIntoWorkspace(i);
+                const srt = buildDubSrtText();
+                triggerBlobDownload(new Blob([srt], { type: 'text/plain;charset=utf-8' }), `${dubBaseName}_${selectedStyleKey}.srt`);
+                count++;
+                await new Promise(r => setTimeout(r, 260));
+            }
+        }
+        if (prevIdx >= 0 && prevIdx < batchItems.length) loadBatchItemIntoWorkspace(prevIdx);
+        setElStatus(exportStatus, count ? `✅ Đã tải xuống ${count} file .SRT hàng loạt!` : 'Chưa có file .SRT nào để xuất.', count ? 'ok' : 'error');
+    });
+
+    batchExportWavBtn?.addEventListener('click', async () => {
+        const prevIdx = activeBatchIndex;
+        let count = 0;
+        for (let i = 0; i < batchItems.length; i++) {
+            if (batchItems[i].cues && batchItems[i].cues.some(c => c.arrayBuffer)) {
+                loadBatchItemIntoWorkspace(i);
+                if (!dubMasterWavBuffer) rebuildDubMasterWav();
+                if (dubMasterWavBuffer) {
+                    triggerDownload(dubMasterWavBuffer, `${dubBaseName}_dubbed_48k.wav`);
+                    count++;
+                    await new Promise(r => setTimeout(r, 320));
+                }
+            }
+        }
+        if (prevIdx >= 0 && prevIdx < batchItems.length) loadBatchItemIntoWorkspace(prevIdx);
+        setElStatus(exportStatus, count ? `✅ Đã tải xuống ${count} file WAV 48kHz hàng loạt!` : 'Chưa có video nào đã tạo giọng lồng.', count ? 'ok' : 'error');
+    });
+
+    batchExportVideoBtn?.addEventListener('click', async () => {
+        const indices = [];
+        batchItems.forEach((it, idx) => {
+            if (it.file && it.cues && it.cues.some(c => c.arrayBuffer)) indices.push(idx);
+        });
+        if (!indices.length) {
+            return setElStatus(exportStatus, 'Chưa có video nào đã tạo giọng lồng để xuất hàng loạt.', 'error');
+        }
+        exportVideoFinalBtn.disabled = true;
+        batchExportVideoBtn.disabled = true;
+        cancelExportVideoBtn.style.display = 'inline-flex';
+        let okCount = 0;
+        try {
+            for (let k = 0; k < indices.length; k++) {
+                const idx = indices[k];
+                loadBatchItemIntoWorkspace(idx);
+                const res = await exportVideoForCurrentItem(true, `[Xuất hàng loạt ${k + 1}/${indices.length}] `);
+                if (res === 'cancelled') break;
+                if (res === true) okCount++;
+                await new Promise(r => setTimeout(r, 350));
+            }
+            setElStatus(exportStatus, `✅ Hoàn tất xuất hàng loạt ${okCount}/${indices.length} video! (Nếu trình duyệt chặn tải nhiều file cùng lúc, hãy bấm nút "⬇ Tải" ở từng dòng bên dưới.)`, 'ok');
+        } finally {
+            exportVideoFinalBtn.disabled = false;
+            batchExportVideoBtn.disabled = false;
+            cancelExportVideoBtn.style.display = 'none';
+            renderBatchUi();
         }
     });
 

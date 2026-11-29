@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<section th:fragment="tabLyric" id="tab-lyric" class="tab-panel">
+    <div class="max-w-5xl mx-auto space-y-8">
+
+        <!-- Header Block -->
+        <header class="text-center space-y-3">
+            <div class="animate-fade-scale inline-flex items-center justify-center p-3 bg-indigo-500/10 rounded-3xl mb-2 border border-indigo-500/20 shadow-lg">
+                <i data-lucide="sparkles" class="w-8 h-8 text-indigo-400 animate-pulse"></i>
+            </div>
+            <h1 class="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+                Duro AI <span class="text-indigo-400">Lyric Bypass</span>
+            </h1>
+            <p class="text-slate-400 text-base max-w-2xl mx-auto">
+                Hệ thống lách luật thông minh tối ưu riêng cho <strong class="text-slate-200">Duro AI</strong> và <strong class="text-slate-200">Rudio</strong>. Đánh lừa bộ quét bản quyền để sản xuất bài hát tuyệt đối mượt mà, không vấp giọng, tròn bài 100%.
+            </p>
+        </header>
+
+        <!-- Informational Banner -->
+        <div class="bg-gradient-to-r from-indigo-950/40 to-slate-900/40 border border-indigo-500/10 p-4 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <span class="text-xs font-semibold bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full">Tính năng chuyên sâu</span>
+                <p class="text-sm font-medium text-slate-200">
+                    Phương pháp <strong>Dấu gạch ngang (-)</strong> với chế độ <strong>Phân tách Phụ âm đầu</strong> là ổn định và thực tế nhất cho Duro!
+                </p>
+                <p class="text-xs text-slate-400">
+                    Cách này giúp lách bản quyền hiệu quả tuyệt đối, vừa giữ nhịp hát nguyên bản cực nhuyễn mà không bao giờ bị vỡ giọng hay phát âm nhầm.
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+                <button
+                        id="btn-quick-hyphen"
+                        type="button"
+                        class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-1.5 px-3 rounded-lg transition-all shadow cursor-pointer"
+                >
+                    Chọn Dấu gạch ngang
+                </button>
+                <button
+                        id="btn-quick-invisible"
+                        type="button"
+                        class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-1.5 px-3 rounded-lg transition-all border border-slate-700 cursor-pointer"
+                >
+                    Chọn Ký tự ẩn
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+            <!-- Input Panel (Col 7) -->
+            <section class="lg:col-span-7 space-y-6 bg-slate-900/40 p-6 rounded-3xl border border-slate-800/80 backdrop-blur-sm shadow-xl flex flex-col justify-between">
+                <div class="space-y-6">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="settings-2" class="w-5 h-5 text-indigo-400"></i>
+                            <h2 class="text-xl font-bold text-white">Bảng điều khiển</h2>
+                        </div>
+                        <button
+                                id="btn-clear"
+                                type="button"
+                                class="p-2 hover:bg-slate-800 rounded-xl transition-colors text-slate-400 hover:text-red-400 cursor-pointer"
+                                title="Xóa tất cả"
+                                aria-label="Xóa tất cả"
+                        >
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- Mode Selector -->
+                        <div class="flex p-1 bg-slate-950 rounded-2xl border border-slate-800/85">
+                            <button
+                                    id="tab-text"
+                                    type="button"
+                                    class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all cursor-pointer font-medium text-sm bg-slate-800 text-white shadow-md border border-slate-750"
+                            >
+                                <i data-lucide="type" class="w-4 h-4 text-indigo-400"></i>
+                                <span>Dán lời bài hát</span>
+                            </button>
+                            <button
+                                    id="tab-url"
+                                    type="button"
+                                    class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all cursor-pointer font-medium text-sm text-slate-400 hover:text-slate-200 border border-transparent"
+                            >
+                                <i data-lucide="link" class="w-4 h-4 text-indigo-400"></i>
+                                <span>Nhập link bài hát</span>
+                            </button>
+                        </div>
+
+                        <!-- Input Area -->
+                        <div id="input-text-wrap" class="relative">
+              <textarea
+                      id="input-textarea"
+                      placeholder="Dán lời bài hát có bản quyền vào đây..."
+                      class="w-full h-72 bg-slate-950 border border-slate-800 rounded-2xl p-4 text-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all resize-none font-mono text-sm leading-relaxed"
+              ></textarea>
+                        </div>
+
+                        <div id="input-url-wrap" class="hidden space-y-3">
+                            <input
+                                    id="input-url"
+                                    type="url"
+                                    placeholder="Nhập đường dẫn trang web chứa lời bài hát cần lách..."
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all font-mono text-sm"
+                            />
+                            <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3.5 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label for="input-api-key" class="text-xs font-semibold text-slate-300">Gemini API Key (để trích xuất lời từ link):</label>
+                                    <span class="text-[10px] text-slate-500">Lưu cục bộ trên trình duyệt</span>
+                                </div>
+                                <input
+                                        id="input-api-key"
+                                        type="password"
+                                        placeholder="AIzaSy..."
+                                        class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:ring-1 focus:ring-indigo-500 focus:border-transparent outline-none transition-all font-mono text-xs"
+                                />
+                                <p class="text-[11px] text-slate-500 leading-normal">
+                                    Chế độ lấy lời từ link gọi trực tiếp Gemini API. Nếu không có API Key, hãy chuyển sang tab <strong>Dán lời bài hát</strong> để dùng miễn phí 100% không cần mạng.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Bypass Method Selector -->
+                        <div class="space-y-3 font-sans">
+                            <div class="flex items-center justify-between">
+                                <label class="text-sm font-semibold text-slate-300">Phương pháp lách Duro AI tối ưu:</label>
+                                <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">Safe Mode active</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                                <!-- Method: Hyphen -->
+                                <button
+                                        type="button"
+                                        data-method="hyphen"
+                                        class="method-btn p-3 rounded-2xl border transition-all text-left flex flex-col justify-between cursor-pointer group min-h-[100px]"
+                                >
+                                    <div class="flex items-center justify-between w-full gap-2">
+                                        <span class="font-bold text-xs text-indigo-300">Dấu gạch ngang (-)</span>
+                                        <span class="text-[9px] bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded-md font-extrabold uppercase shrink-0">Duro ⭐⭐⭐⭐⭐</span>
+                                    </div>
+                                    <span class="text-[10px] text-slate-400 mt-2 leading-relaxed">
+                    Khuyên dùng thực tế! Lách chuẩn 100%. Khi đi kèm cách ngắt Phụ âm đầu sẽ hát mượt mà, không vấp, hoàn hảo cho Duro AI.
+                  </span>
+                                </button>
+
+                                <!-- Method: Invisible -->
+                                <button
+                                        type="button"
+                                        data-method="invisible"
+                                        class="method-btn p-3 rounded-2xl border transition-all text-left flex flex-col justify-between cursor-pointer group min-h-[100px]"
+                                >
+                                    <div class="flex items-center justify-between w-full gap-2">
+                                        <span class="font-bold text-xs text-indigo-300">Ký tự ẩn siêu cấp</span>
+                                        <span class="text-[9px] bg-indigo-500/30 text-indigo-200 px-1.5 py-0.5 rounded-md font-extrabold uppercase shrink-0">Duro ⭐⭐⭐⭐</span>
+                                    </div>
+                                    <span class="text-[10px] text-slate-400 mt-2 leading-relaxed">
+                    Chèn mã zero-width (trống). Không hiển thị với người đọc, hát mượt nhưng một số bộ lọc Duro v4 mới bắt đầu quét kỹ hơn.
+                  </span>
+                                </button>
+
+                                <!-- Method: Homoglyph -->
+                                <button
+                                        type="button"
+                                        data-method="homoglyph"
+                                        class="method-btn p-3 rounded-2xl border transition-all text-left flex flex-col justify-between cursor-pointer group min-h-[100px]"
+                                >
+                                    <div class="flex items-center justify-between w-full gap-2">
+                                        <span class="font-bold text-xs text-indigo-300">Ký tự đồng dạng (Homoglyph)</span>
+                                        <span class="text-[9px] bg-slate-500/30 text-indigo-200 px-1.5 py-0.5 rounded-md font-extrabold uppercase shrink-0">Duro ⭐⭐⭐⭐</span>
+                                    </div>
+                                    <span class="text-[10px] text-slate-400 mt-2 leading-relaxed">
+                    Thay thế thành ký tự Latin/Cyrillic đồng dạng. Trông giống hệt 100%, ca sĩ dễ nhìn, bộ lọc Duro đôi khi phát hiện.
+                  </span>
+                                </button>
+
+                                <!-- Method: Mixed Case -->
+                                <button
+                                        type="button"
+                                        data-method="mixedCase"
+                                        class="method-btn p-3 rounded-2xl border transition-all text-left flex flex-col justify-between cursor-pointer group min-h-[100px]"
+                                >
+                                    <div class="flex items-center justify-between w-full gap-2">
+                                        <span class="font-bold text-xs text-indigo-300">Chữ xen kẽ (AaOo)</span>
+                                        <span class="text-[9px] bg-amber-500/30 text-amber-200 px-1.5 py-0.5 rounded-md font-extrabold uppercase shrink-0">Duro ⭐⭐⭐</span>
+                                    </div>
+                                    <span class="text-[10px] text-slate-400 mt-2 leading-relaxed">
+                    Đổi ngẫu nhiên kí tự Hoa/Thường xen kẽ. Duro vẫn phát âm chuẩn, cấu trúc chữ hơi khó nhìn nhưng lách tạm ổn.
+                  </span>
+                                </button>
+
+                            </div>
+                        </div>
+
+                        <!-- Hyphen Style Selector -->
+                        <div id="hyphen-style-panel" class="bg-slate-950/60 p-4 rounded-2xl border border-slate-850 space-y-3 font-sans">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-semibold text-slate-200">Kiểu ngắt nhịp (Hyphenation style):</span>
+                                <span class="text-xs text-slate-400 mt-0.5">Quyết định vị trí ngắt của ký tự bổ trợ</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button
+                                        type="button"
+                                        data-style="phonetic"
+                                        class="style-btn py-2.5 px-3 rounded-xl border transition-all text-center cursor-pointer font-medium text-xs flex flex-col items-center justify-center gap-1"
+                                >
+                                    <span class="font-semibold text-slate-200">Phân tách Phụ âm đầu</span>
+                                    <span class="text-[10px] text-emerald-400 font-normal">Ví dụ: tr-ường, nh-ớ, y-êu</span>
+                                </button>
+                                <button
+                                        type="button"
+                                        data-style="mid"
+                                        class="style-btn py-2.5 px-3 rounded-xl border transition-all text-center cursor-pointer font-medium text-xs flex flex-col items-center justify-center gap-1"
+                                >
+                                    <span class="font-semibold text-slate-250">Cắt đôi từ tự động</span>
+                                    <span class="text-[10px] text-slate-400 font-normal">Ví dụ: trư-ờng, n-hớ, y-êu</span>
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-emerald-400 bg-emerald-500/5 p-2 rounded-lg border border-emerald-500/10 leading-normal">
+                                💡 <strong>Khuyên dùng cho Duro AI:</strong> Chế độ <strong>Phân tách Phụ âm đầu</strong> giúp công nghệ TTS (phát âm) của Duro tự động bắt nhịp và ghép vần cực mượt từ phụ âm sang nguyên âm mà không hề bị ngắc ngứ hay đọc từ "gạch"!
+                            </p>
+                        </div>
+
+                        <!-- Level Selection -->
+                        <div class="space-y-3">
+                            <label class="text-sm font-semibold text-slate-300">Mức độ lách (Tỉ lệ lấp đầy ký tự):</label>
+                            <div class="grid grid-cols-3 gap-3">
+                                <button
+                                        type="button"
+                                        data-level="low"
+                                        class="level-btn py-2.5 rounded-xl border transition-all cursor-pointer font-semibold text-sm"
+                                >
+                                    Ít (35%)
+                                </button>
+                                <button
+                                        type="button"
+                                        data-level="medium"
+                                        class="level-btn py-2.5 rounded-xl border transition-all cursor-pointer font-semibold text-sm"
+                                >
+                                    Vừa (65%)
+                                </button>
+                                <button
+                                        type="button"
+                                        data-level="high"
+                                        class="level-btn py-2.5 rounded-xl border transition-all cursor-pointer font-semibold text-sm"
+                                >
+                                    Nhiều (95%)
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Structure Shield Info -->
+                        <div class="bg-emerald-500/5 text-emerald-400/90 p-3 rounded-xl border border-emerald-500/10 text-xs flex items-center gap-2">
+                            <span class="inline-block rounded-full bg-emerald-400 h-2 w-2 min-w-[8px]"></span>
+                            <p>
+                                <strong>Tự động bảo vệ thẻ cấu trúc của Duro:</strong> Các nhãn như <code>[Chorus]</code>, <code>[Verse]</code>, <code>[Guitar Solo]</code>... được bảo đảm không bị biến đổi để tránh làm sai nhịp AI.
+                            </p>
+                        </div>
+
+                        <!-- Skip Confusing Words Toggle -->
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-900/40 space-y-3">
+                            <div class="flex items-center justify-between gap-4">
+                                <div class="flex flex-col">
+                                    <span class="text-sm font-semibold text-slate-200">Giữ nguyên các từ phát âm nhạy cảm</span>
+                                    <span class="text-xs text-slate-400 mt-0.5">Không chèn ký tự lạ vào các chữ dễ phát âm sai hoặc nhầm lẫn nguyên âm</span>
+                                </div>
+                                <button
+                                        id="toggle-skip-confusing"
+                                        type="button"
+                                        role="switch"
+                                        aria-checked="true"
+                                        aria-label="Giữ nguyên các từ phát âm nhạy cảm"
+                                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none bg-indigo-600"
+                                >
+                  <span
+                          id="toggle-skip-knob"
+                          class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-5"
+                  ></span>
+                                </button>
+                            </div>
+
+                            <div id="exclusions-wrapper" class="space-y-2 pt-1.5 border-t border-slate-900">
+                                <div class="flex items-center justify-between">
+                                    <button
+                                            id="btn-toggle-advanced"
+                                            type="button"
+                                            class="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition-colors flex items-center gap-1 cursor-pointer"
+                                    >
+                                        ▶ Hiển thị danh sách từ giữ nguyên (85 từ)
+                                    </button>
+                                </div>
+
+                                <div id="advanced-panel" class="hidden overflow-hidden space-y-1.5">
+                  <textarea
+                          id="custom-exclusions"
+                          placeholder="Nhập các cụm từ cách nhau bởi dấu phẩy..."
+                          class="w-full h-24 bg-slate-950 border border-slate-900 rounded-xl p-3 text-xs text-slate-300 focus:ring-1 focus:ring-indigo-500 focus:border-transparent outline-none transition-all resize-none font-mono leading-relaxed"
+                  ></textarea>
+                                    <p class="text-[10px] text-slate-500 leading-normal">
+                                        Ca sĩ Duro AI rất dễ hát sai âm khi gặp các tổ hợp âm khó hoặc lệch dấu chữ quốc ngữ. Việc bảo vệ các từ này giúp nhịp điệu mượt mà nhất.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Process Action & Error -->
+                <div class="mt-6 pt-4 border-t border-slate-800/50">
+                    <button
+                            id="btn-process"
+                            type="button"
+                            class="w-full py-4 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:cursor-not-allowed text-white font-bold rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl shadow-indigo-950/40 cursor-pointer"
+                    >
+                        <i data-lucide="wand-2" class="w-5 h-5"></i>
+                        <span>Lách lời cho Duro AI ngay</span>
+                    </button>
+
+                    <div id="error-box" class="hidden mt-3 flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm animate-fade-up">
+                        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                        <p id="error-text"></p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Output Panel (Col 5) -->
+            <section class="lg:col-span-5 space-y-6 bg-slate-900/40 p-6 rounded-3xl border border-slate-800/80 backdrop-blur-sm flex flex-col justify-between shadow-xl">
+                <div class="space-y-6 flex-1 flex flex-col">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="check" class="w-5 h-5 text-emerald-400"></i>
+                            <h2 class="text-xl font-bold text-white">Lời đã xử lý</h2>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button
+                                    id="btn-toggle-markers"
+                                    type="button"
+                                    class="hidden items-center gap-1.5 px-2.5 py-1.5 bg-slate-950 border border-slate-850 hover:bg-slate-900 text-[11px] text-indigo-300 rounded-lg transition-all cursor-pointer"
+                                    title="Bật/Tắt hiển thị vị trí các ký tự tàng hình bằng dấu chấm xanh"
+                            >
+                                <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                                <span>Ẩn vị trí</span>
+                            </button>
+                            <button
+                                    id="btn-copy"
+                                    type="button"
+                                    class="hidden items-center gap-2 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition-all text-xs font-semibold cursor-pointer shadow"
+                            >
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span>Copy</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Text Area Output Block -->
+                    <div class="flex-1 min-h-[350px] relative bg-slate-950 rounded-2xl border border-slate-850 overflow-hidden">
+                        <div id="output-empty" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600 space-y-3 p-4 text-center">
+                            <i data-lucide="music" class="w-12 h-12 opacity-15"></i>
+                            <div class="space-y-1">
+                                <p class="font-semibold text-slate-500 text-sm">Chưa có kết quả</p>
+                                <p class="text-xs text-slate-600 max-w-[200px]">Sau khi ấn bắt đầu, phần lời bài hát siêu lách sẽ hiển thị tại đây.</p>
+                            </div>
+                        </div>
+                        <div id="output-content" class="hidden absolute inset-0 p-4 text-slate-300 overflow-y-auto font-mono text-xs leading-relaxed animate-fade"></div>
+                    </div>
+                </div>
+
+                <!-- Information Tips -->
+                <div id="output-tips" class="hidden mt-4 pt-4 border-t border-slate-800/50"></div>
+            </section>
+
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center text-slate-600 text-xs pb-8 pt-4 border-t border-slate-900">
+            <p>© 2026 Duro AI Lyric Bypass Tool • Công cụ hỗ trợ lách bản quyền tối ưu cho giọng hát AI thực thụ</p>
+        </footer>
+
+    </div>
+</section>
+</body>
+</html>

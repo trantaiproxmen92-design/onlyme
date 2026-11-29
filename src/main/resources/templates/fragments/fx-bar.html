@@ -8,23 +8,21 @@
         <button type="button" class="fx-chip emo" data-insert="[thở dài]">😮‍💨 [thở dài]</button>
         <button type="button" class="fx-chip emo" data-insert="[hắng giọng]">🗣️ [hắng giọng]</button>
     </div>
-    <div class="fx-group" id="sfxGroup">
-        <span class="fx-title">Hiệu ứng âm thanh (▶ nghe thử):</span>
-        <span class="fx-chip sfx" style="display:inline-flex; align-items:center; gap:5px; padding:2px 6px 2px 9px;">
-            <span id="fxPauseInsert" style="cursor:pointer;" title="Bấm để chèn thẻ nghỉ [1-10] giây vào vị trí con trỏ">⏱ Nghỉ <strong id="fxPauseTagLabel">[1]</strong></span>
-            <select id="fxPauseSec" title="Chọn số giây nghỉ (1 đến 10 giây)" style="min-width:52px; padding:2px 4px; font-size:0.75rem; border-radius:6px;">
-                <option value="1" selected>1s</option>
-                <option value="2">2s</option>
-                <option value="3">3s</option>
-                <option value="4">4s</option>
-                <option value="5">5s</option>
-                <option value="6">6s</option>
-                <option value="7">7s</option>
-                <option value="8">8s</option>
-                <option value="9">9s</option>
-                <option value="10">10s</option>
-            </select>
-        </span>
+    <div class="fx-group" id="omniTagsGroup">
+        <span class="fx-title">Supported tags (13) <small id="omniTagsHint" style="color:#94a3b8; font-weight:500;">(chỉ chọn được khi dùng OmniVoice)</small>:</span>
+        <button type="button" class="fx-chip omni-tag" data-insert="[laughter]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">😄 [laughter]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[sigh]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">😮‍💨 [sigh]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[confirmation-en]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">👍 [confirmation-en]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[question-en]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">❓ [question-en]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[question-ah]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">❓ [question-ah]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[question-oh]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">❓ [question-oh]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[question-ei]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">❓ [question-ei]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[question-yi]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">❓ [question-yi]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[surprise-ah]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">😲 [surprise-ah]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[surprise-oh]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">😲 [surprise-oh]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[surprise-wa]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">🤩 [surprise-wa]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[surprise-yo]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">⚡ [surprise-yo]</button>
+        <button type="button" class="fx-chip omni-tag" data-insert="[dissatisfaction-hnn]" disabled title="Chỉ chọn được khi bật kiểu đọc OmniVoice">😒 [dissatisfaction-hnn]</button>
     </div>
 </div>
 </body>

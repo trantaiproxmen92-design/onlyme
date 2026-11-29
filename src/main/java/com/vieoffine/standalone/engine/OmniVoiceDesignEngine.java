@@ -108,13 +108,17 @@ public class OmniVoiceDesignEngine {
     private final VieOffineOnnxEngine vieEngine;
     private final SoundTextAsrEngine soundTextEngine;
     private final ObjectMapper objectMapper;
+    private final OnnxHardwareManager hardwareManager;
     private final String configuredOmniVoiceModelDir;
     private final int ortThreads;
 
     private final Object inferLock = new Object();
     private Path resolvedOmniVoiceDir;
+    private Path backbonePath;
+    private Path decodePath;
     private OrtEnvironment env;
     private OrtSession.SessionOptions ortOpts;
+    private final List<OrtSession.SessionOptions> sessionOptsList = new ArrayList<>();
     private OrtSession sessBackbone;
     private OrtSession sessHiggsDecode;
     private OrtSession sessHiggsEncode; // Lazy-load khi dùng Voice Clone để tiết kiệm 624 MB RAM lúc khởi động
@@ -129,12 +133,14 @@ public class OmniVoiceDesignEngine {
             VieOffineOnnxEngine vieEngine,
             SoundTextAsrEngine soundTextEngine,
             ObjectMapper objectMapper,
+            OnnxHardwareManager hardwareManager,
             @Value("${vieoffine.omnivoice.dir:models/omnivoice}") String configuredOmniVoiceModelDir,
             @Value("${vieoffine.ort.threads:4}") int ortThreads
     ) {
         this.vieEngine = vieEngine;
         this.soundTextEngine = soundTextEngine;
         this.objectMapper = objectMapper;
+        this.hardwareManager = hardwareManager;
         this.configuredOmniVoiceModelDir = configuredOmniVoiceModelDir;
         this.ortThreads = ortThreads;
     }
@@ -149,8 +155,8 @@ public class OmniVoiceDesignEngine {
 
         loadLanguageMap();
 
-        Path backbonePath = resolvedOmniVoiceDir.resolve("omnivoice_backbone.onnx");
-        Path decodePath = resolvedOmniVoiceDir.resolve("higgs_decode.onnx");
+        this.backbonePath = resolvedOmniVoiceDir.resolve("omnivoice_backbone.onnx");
+        this.decodePath = resolvedOmniVoiceDir.resolve("higgs_decode.onnx");
         Path tokPath = resolvedOmniVoiceDir.resolve("tokenizer.json");
 
         if (!Files.isRegularFile(backbonePath) || !Files.isRegularFile(decodePath) || !Files.isRegularFile(tokPath)) {
@@ -159,34 +165,21 @@ public class OmniVoiceDesignEngine {
             return;
         }
 
-        // Nạp model trên luồng nền để không làm chậm thời gian khởi động Tomcat (mất ~4-6s nạp 586MB INT8)
+        // Nạp model trên luồng nền để không làm chậm thời gian khởi động Tomcat
         Thread loader = new Thread(() -> {
             long t0 = System.currentTimeMillis();
             try {
                 log.info("📦 Đang nạp OmniVoice ONNX Engine độc lập từ {} ...", resolvedOmniVoiceDir);
                 SimpleBpeTokenizer tok = SimpleBpeTokenizer.fromFile(tokPath, objectMapper);
-                OrtEnvironment ortEnv = OrtEnvironment.getEnvironment();
-                OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
-                opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-                opts.setInterOpNumThreads(1);
-                int threads = ortThreads > 0 ? ortThreads : Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors() / 2));
-                opts.setIntraOpNumThreads(threads);
-                opts.addConfigEntry("session.intra_op.allow_spinning", "0");
-
-                OrtSession backbone = ortEnv.createSession(backbonePath.toString(), opts);
-                OrtSession decode = ortEnv.createSession(decodePath.toString(), opts);
-
                 synchronized (inferLock) {
                     this.omniTokenizer = tok;
-                    this.env = ortEnv;
-                    this.ortOpts = opts;
-                    this.sessBackbone = backbone;
-                    this.sessHiggsDecode = decode;
+                    this.env = OrtEnvironment.getEnvironment();
+                    loadModelSessionsLocked();
                     this.ready = true;
                     this.initError = null;
                 }
-                log.info("✅ OmniVoice ONNX Engine (k2-fsa/OmniVoice FP16 + HiggsAudioV2 24kHz) sẵn sàng trong {}ms ({} threads, {} ngôn ngữ, chạy song song với VieOffine)!",
-                        System.currentTimeMillis() - t0, threads, langNameToIso.size());
+                log.info("✅ OmniVoice ONNX Engine (k2-fsa/OmniVoice FP16 + HiggsAudioV2 24kHz) sẵn sàng trong {}ms ({}, {} ngôn ngữ)!",
+                        System.currentTimeMillis() - t0, hardwareManager.getActiveDevice("omnivoice"), langNameToIso.size());
             } catch (Exception e) {
                 initError = "Lỗi nạp OmniVoice ONNX: " + e.getMessage();
                 log.error("❌ {}", initError, e);
@@ -196,12 +189,48 @@ public class OmniVoiceDesignEngine {
         loader.start();
     }
 
+    private void loadModelSessionsLocked() throws Exception {
+        int threads = ortThreads > 0 ? ortThreads : Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors() / 2));
+        OnnxHardwareManager.SessionBundle bBack = hardwareManager.createSession(env, backbonePath, threads, "omnivoice", true);
+        OnnxHardwareManager.SessionBundle bDec = hardwareManager.isDirectMlAvailable()
+                ? hardwareManager.createCpuSession(env, decodePath, threads, true)
+                : hardwareManager.createSession(env, decodePath, threads, "omnivoice", true);
+        this.sessBackbone = bBack.session();
+        this.sessHiggsDecode = bDec.session();
+        this.ortOpts = bBack.options();
+        sessionOptsList.add(bBack.options());
+        sessionOptsList.add(bDec.options());
+    }
+
+    public void reloadSessions() throws Exception {
+        if (backbonePath == null || decodePath == null || !Files.isRegularFile(backbonePath)) return;
+        synchronized (inferLock) {
+            closeSessionsLocked();
+            if (this.env == null) this.env = OrtEnvironment.getEnvironment();
+            loadModelSessionsLocked();
+            this.ready = true;
+            this.initError = null;
+        }
+    }
+
+    private void closeSessionsLocked() {
+        closeQuietly(sessBackbone);
+        closeQuietly(sessHiggsDecode);
+        closeQuietly(sessHiggsEncode);
+        sessBackbone = null;
+        sessHiggsDecode = null;
+        sessHiggsEncode = null;
+        for (OrtSession.SessionOptions o : sessionOptsList) {
+            closeQuietly(o);
+        }
+        sessionOptsList.clear();
+        ortOpts = null;
+    }
+
     @PreDestroy
     public void close() {
         synchronized (inferLock) {
-            closeQuietly(sessBackbone);
-            closeQuietly(sessHiggsDecode);
-            closeQuietly(sessHiggsEncode);
+            closeSessionsLocked();
         }
     }
 
@@ -250,15 +279,20 @@ public class OmniVoiceDesignEngine {
         }
     }
 
-    private void ensureHiggsEncodeLoaded() throws OrtException {
+    private void ensureHiggsEncodeLoaded() throws Exception {
         if (sessHiggsEncode != null) return;
         Path encPath = resolvedOmniVoiceDir.resolve("higgs_encode.onnx");
         if (!Files.isRegularFile(encPath)) {
             throw new IllegalStateException("Không tìm thấy higgs_encode.onnx trong " + resolvedOmniVoiceDir);
         }
         log.info("📦 Đang nạp HiggsAudioV2 Encoder (higgs_encode.onnx) cho OmniVoice Voice Clone...");
-        sessHiggsEncode = env.createSession(encPath.toString(), ortOpts);
-        log.info("✅ Đã nạp HiggsAudioV2 Encoder sẵn sàng!");
+        int threads = ortThreads > 0 ? ortThreads : Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors() / 2));
+        OnnxHardwareManager.SessionBundle b = hardwareManager.isDirectMlAvailable()
+                ? hardwareManager.createCpuSession(env, encPath, threads, true)
+                : hardwareManager.createSession(env, encPath, threads, "omnivoice", true);
+        sessHiggsEncode = b.session();
+        sessionOptsList.add(b.options());
+        log.info("✅ Đã nạp HiggsAudioV2 Encoder sẵn sàng ({})!", b.activeDevice());
     }
 
     public Map<String, Object> getStatus() {
@@ -269,6 +303,8 @@ public class OmniVoiceDesignEngine {
         m.put("supportedTags", SUPPORTED_TAGS);
         m.put("sampleRate", SAMPLE_RATE);
         m.put("ready", ready);
+        m.put("activeDevice", hardwareManager.getActiveDevice("omnivoice"));
+        m.put("gpuEnabled", hardwareManager.isGpuEnabled("omnivoice"));
         m.put("error", initError != null ? initError : "");
         return m;
     }
