@@ -45,6 +45,8 @@ public class VideoLinkFetcherService {
     private static final long MAX_VIDEO_BYTES = 260L * 1024L * 1024L; // 260 MB
     private static final int MAX_HTML_BYTES = 2 * 1024 * 1024;        // 2 MB
     private static final long AUDIO_CACHE_TTL_MS = 5 * 60 * 1000L;    // 5 phút
+    private static final boolean IS_WINDOWS =
+            System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
     private static final String USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -98,13 +100,16 @@ public class VideoLinkFetcherService {
         }
         Path baseDir = Path.of("").toAbsolutePath().normalize();
         Optional<String> ytBin = findYtDlpBinary();
-        if (ytBin.isPresent() && !"yt-dlp".equals(ytBin.get())) {
-            Path parent = Path.of(ytBin.get()).getParent();
-            if (parent != null) {
-                Path target = parent.resolve("cookies.txt");
-                Files.createDirectories(parent);
-                Files.write(target, bytes);
-                return target;
+        if (ytBin.isPresent() && (ytBin.get().contains("/") || ytBin.get().contains("\\"))) {
+            Path ytPath = Path.of(ytBin.get()).toAbsolutePath().normalize();
+            if (ytPath.startsWith(baseDir)) {
+                Path parent = ytPath.getParent();
+                if (parent != null) {
+                    Path target = parent.resolve("cookies.txt");
+                    Files.createDirectories(parent);
+                    Files.write(target, bytes);
+                    return target;
+                }
             }
         }
         Path toolsDir = baseDir.resolve("tools");
@@ -245,8 +250,9 @@ public class VideoLinkFetcherService {
                 throw new IllegalArgumentException(ytDlpError.getMessage());
             }
             if (host.contains("youtube.com") || host.contains("youtu.be")) {
-                throw new IllegalArgumentException(
-                        "Chưa tìm thấy 'tools/yt-dlp.exe'. Hãy đặt file yt-dlp.exe vào thư mục tools/ cạnh dự án để tải thẳng link YouTube.");
+                throw new IllegalArgumentException(IS_WINDOWS
+                        ? "Chưa tìm thấy 'tools/yt-dlp.exe'. Hãy đặt file yt-dlp.exe vào thư mục tools/ cạnh dự án để tải thẳng link YouTube."
+                        : "Chưa tìm thấy 'yt-dlp'. Hãy cài đặt yt-dlp (hoặc đặt binary Linux vào tools/yt-dlp) để tải thẳng link YouTube.");
             }
             throw new IllegalArgumentException(
                     "Không tìm thấy luồng video trực tiếp (.mp4/.webm) trên trang này.");
@@ -292,37 +298,58 @@ public class VideoLinkFetcherService {
     }
 
     private Optional<String> findYtDlpBinary() {
-        String[] relPaths = {"tools/yt-dlp.exe", "tools/yt-dlp", "yt-dlp.exe", "yt-dlp"};
-        for (String rel : relPaths) {
-            Path resolved = ModelPathResolver.resolveFile(null, null, rel);
-            if (resolved != null && Files.isRegularFile(resolved)) {
-                return Optional.of(resolved.toAbsolutePath().toString());
-            }
-        }
-        try {
-            Process p = new ProcessBuilder("yt-dlp", "--version").redirectErrorStream(true).start();
-            if (p.waitFor(3, TimeUnit.SECONDS) && p.exitValue() == 0) {
-                return Optional.of("yt-dlp");
-            }
-        } catch (Exception ignored) {
-        }
-        return Optional.empty();
+        return resolveBinary(
+                new String[]{"tools/yt-dlp.exe", "tools/yt-dlp", "yt-dlp.exe", "yt-dlp"},
+                new String[]{"tools/yt-dlp", "yt-dlp"},
+                new String[]{"/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp"},
+                "yt-dlp",
+                "--version"
+        );
     }
 
     private Optional<String> findFfmpegBinary() {
-        String[] relPaths = {"tools/ffmpeg.exe", "tools/ffmpeg", "ffmpeg.exe"};
+        return resolveBinary(
+                new String[]{"tools/ffmpeg.exe", "tools/ffmpeg", "ffmpeg.exe"},
+                new String[]{"tools/ffmpeg", "ffmpeg"},
+                new String[]{"/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg"},
+                "ffmpeg",
+                "-version"
+        );
+    }
+
+    private Optional<String> resolveBinary(
+            String[] windowsRelPaths,
+            String[] unixRelPaths,
+            String[] unixAbsFallbacks,
+            String pathCommand,
+            String versionArg
+    ) {
+        String[] relPaths = IS_WINDOWS ? windowsRelPaths : unixRelPaths;
         for (String rel : relPaths) {
             Path resolved = ModelPathResolver.resolveFile(null, null, rel);
             if (resolved != null && Files.isRegularFile(resolved)) {
-                return Optional.of(resolved.toAbsolutePath().toString());
+                if (!IS_WINDOWS && !Files.isExecutable(resolved)) {
+                    resolved.toFile().setExecutable(true);
+                }
+                if (IS_WINDOWS || Files.isExecutable(resolved)) {
+                    return Optional.of(resolved.toAbsolutePath().toString());
+                }
             }
         }
         try {
-            Process p = new ProcessBuilder("ffmpeg", "-version").redirectErrorStream(true).start();
+            Process p = new ProcessBuilder(pathCommand, versionArg).redirectErrorStream(true).start();
             if (p.waitFor(3, TimeUnit.SECONDS) && p.exitValue() == 0) {
-                return Optional.of("ffmpeg");
+                return Optional.of(pathCommand);
             }
         } catch (Exception ignored) {
+        }
+        if (!IS_WINDOWS) {
+            for (String abs : unixAbsFallbacks) {
+                Path p = Path.of(abs);
+                if (Files.isRegularFile(p) && Files.isExecutable(p)) {
+                    return Optional.of(abs);
+                }
+            }
         }
         return Optional.empty();
     }
