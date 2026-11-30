@@ -76,7 +76,8 @@ public final class EpubParser {
                 String props = item.attr("properties");
                 if (!id.isEmpty() && !href.isEmpty()
                         && (media.contains("html") || href.endsWith(".xhtml") || href.endsWith(".html") || href.endsWith(".htm"))
-                        && !props.contains("nav")) {
+                        && !props.contains("nav")
+                        && !isFrontMatterHref(href)) {
                     idToHref.put(id, normalizePath(opfDir + decodeUrl(href)));
                 }
             }
@@ -94,7 +95,8 @@ public final class EpubParser {
             for (String path : entries.keySet()) {
                 String lower = path.toLowerCase(Locale.ROOT);
                 if ((lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm"))
-                        && !lower.contains("nav.") && !lower.contains("toc.")) {
+                        && !lower.contains("nav.") && !lower.contains("toc.")
+                        && !isFrontMatterHref(path)) {
                     spinePaths.add(path);
                 }
             }
@@ -150,6 +152,19 @@ public final class EpubParser {
                 true,
                 chapters
         );
+    }
+
+    private static boolean isFrontMatterHref(String href) {
+        if (href == null || href.isBlank()) return false;
+        String clean = decodeUrl(href).replace('\\', '/');
+        int hash = clean.indexOf('#');
+        if (hash >= 0) clean = clean.substring(0, hash);
+        int slash = clean.lastIndexOf('/');
+        String base = (slash >= 0 ? clean.substring(slash + 1) : clean).toLowerCase(Locale.ROOT);
+        return base.equals("cover.xhtml") || base.equals("cover.html") || base.equals("cover.htm")
+                || base.equals("titlepage.xhtml") || base.equals("titlepage.html") || base.equals("titlepage.htm")
+                || base.equals("nav.xhtml") || base.equals("nav.html")
+                || base.equals("toc.xhtml") || base.equals("toc.html");
     }
 
     private static String findOpfPath(Map<String, byte[]> entries) {

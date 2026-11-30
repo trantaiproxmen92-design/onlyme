@@ -17,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -285,13 +286,45 @@ public class StoryController {
         }
         try {
             byte[] epub = EpubGenerator.generate(story, selected);
-            String safeName = URLEncoder.encode(story.getTitle().replaceAll("[^\\p{L}\\p{N}_-]+", "_"), StandardCharsets.UTF_8) + ".epub";
+            String baseName = buildSafeEpubBaseName(story.getTitle(), from, to);
+            String asciiName = toAsciiFilename(baseName) + ".epub";
+            String utf8Name = URLEncoder.encode(baseName + ".epub", StandardCharsets.UTF_8).replace("+", "%20");
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType("application/epub+zip"))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + safeName)
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            "attachment; filename=\"" + asciiName + "\"; filename*=UTF-8''" + utf8Name)
                     .body(epub);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Lỗi tạo EPUB: " + e.getMessage()));
         }
+    }
+
+    private static String buildSafeEpubBaseName(String title, Integer from, Integer to) {
+        String raw = title != null ? title : "";
+        String clean = raw.replaceAll("[^\\p{L}\\p{N}_-]+", "_")
+                .replaceAll("_+", "_")
+                .replaceAll("^_+|_+$", "");
+        if (clean.isEmpty()) {
+            clean = "truyen";
+        }
+        if (from != null && to != null) {
+            clean += "_Chuong_" + from + "-" + to;
+        } else if (from != null) {
+            clean += "_Tu_Chuong_" + from;
+        } else if (to != null) {
+            clean += "_Den_Chuong_" + to;
+        }
+        return clean;
+    }
+
+    private static String toAsciiFilename(String name) {
+        String normalized = Normalizer.normalize(name, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'D')
+                .replaceAll("[^A-Za-z0-9_.-]+", "_")
+                .replaceAll("_+", "_")
+                .replaceAll("^_+|_+$", "");
+        return normalized.isEmpty() ? "truyen" : normalized;
     }
 }
